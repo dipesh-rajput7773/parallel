@@ -75,10 +75,7 @@ export function handle(
 	if (!p.sitting) {
 		const x = Math.max(-7, Math.min(7, p.x + dx * stride)),
 			z = Math.max(-5, Math.min(6, p.z + dz * stride));
-		if (
-			Math.abs(z) > 1.6 ||
-			(plaza ? [0, 5, -5] : [0]).every((t) => Math.abs(x - t) > 2.1)
-		) {
+		if (Math.abs(z) > 1.6 || [0, 5, -5].every((t) => Math.abs(x - t) > 2.1)) {
 			p.x = x;
 			p.z = z;
 		}

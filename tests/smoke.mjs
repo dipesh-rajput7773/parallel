@@ -20,24 +20,36 @@ try {
 	await click("Demo checkout");
 	await p.getByText("Demo complete").waitFor();
 	await click("Back home");
-	await click("Play as guest");
-	await p.getByText(/WASD/).waitFor();
+	await click("Enter the world");
+	await p.getByText(/Exit car/).waitFor();
+	await p.keyboard.press("6");
 	await p.keyboard.down("w");
 	await p.getByText("Enter shop").waitFor();
 	await p.keyboard.up("w");
 	await click("Enter shop");
 	await click("Return to world");
 	await p.getByText("Enter shop").waitFor();
+	await p.waitForTimeout(3500);
 	await p.reload();
+	await click("Enter the world");
+	await p.getByText("Enter shop").waitFor();
+	await click("Exit");
+	await click("Reset progress");
+	await click("Enter the world");
+	await p.getByText(/Exit car/).waitFor();
+	await click("Sound on");
+	await p.getByRole("button", { name: "Sound off" }).waitFor();
 	await p.addInitScript(() => {
 		HTMLCanvasElement.prototype.getContext = () => null;
 	});
 	await p.reload();
-	await click("Play as guest");
+	await click("Enter the world");
 	await p.getByText(/3D unavailable/).waitFor();
 	await click("Catalog");
 	await p.getByText("Pottery studio").waitFor();
-	console.log("Guest, shop, checkout and fallback passed");
+	console.log(
+		"Bazaar in the city, saved spot, reset, sound, checkout and fallback passed",
+	);
 } finally {
 	await browser?.close();
 	await server.close();

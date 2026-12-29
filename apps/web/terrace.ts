@@ -1,5 +1,5 @@
-import { human } from "./models";
 import * as B from "babylonjs";
+import { squares } from "../../packages/contracts/city.ts";
 import {
 	colors,
 	names,
@@ -7,320 +7,370 @@ import {
 	table,
 	type View,
 } from "../../packages/contracts/meet.ts";
-export function terrace(
-	canvas: HTMLCanvasElement,
-	low: boolean,
-	publicMode = false,
+import { human } from "./models";
+import {
+	builder,
+	ease,
+	material,
+	turn,
+	type Kind,
+	type nursery,
+	type Tools,
+} from "./realism";
+const plot = (i: number) => [(i - 5.5) * 1.17, 5.5];
+/** One café square: deck, tables, kiosk, planters and lights. */
+export function cafe(
+	scene: B.Scene,
+	put: Tools,
+	plant: ReturnType<typeof nursery>,
+	index: number,
 ) {
-	const engine = new B.Engine(canvas, true, { preserveDrawingBuffer: true });
-	engine.setHardwareScalingLevel(low ? 1.6 : 1);
-	const scene = new B.Scene(engine),
-		V = B.Vector3;
-	const camera = new B.FreeCamera("postcard", new V(0, 5, -12), scene);
-	camera.fov = 1.05;
-	const light = new B.HemisphericLight("sky", new V(-0.5, 1, -0.65), scene);
-	light.intensity = 1.25;
-	light.groundColor = B.Color3.FromHexString("#92677c");
-	const peach = "#ee9165",
-		rose = "#be5445",
-		cream = "#ffe2aa",
-		wood = "#683b39",
-		ink = "#243552",
-		teal = "#247776",
-		gold = "#ffce65",
-		blue = "#537ca0";
-	const mats = new Map<string, B.StandardMaterial>();
-	function node(name: string) {
-		return new B.TransformNode(name, scene);
+	const mat = (kind: Kind, hex: string) => material(scene, kind, hex);
+	const deck = mat("wood", "#a87b55"),
+		wood = mat("wood", "#6b4430"),
+		dark = mat("smooth", "#24272b"),
+		cream = mat("plaster", "#efe3cf"),
+		clay = mat("plaster", "#ad6248"),
+		cushion = mat(
+			"fabric",
+			["#b0563f", "#8a4a3a", "#2f6f73", "#3f5a78"][index],
+		),
+		canvas = mat("fabric", "#eadfca"),
+		cup = mat("smooth", "#f3ece0"),
+		tea = mat("smooth", "#7a4526"),
+		bulb = mat("lamp", "#ffd9a0");
+	const [cx, cz] = squares[index],
+		s = Math.sign(cz);
+	for (let i = -26; i <= 26; i++)
+		put.box([i * 0.36, 0.17, 0.4], [0.345, 0.1, 14.4], deck);
+	for (const t of [0, 5, -5]) {
+		put.tube([t, 0.56, 0], [0.12, 0.72, 0.12], dark);
+		put.tube([t, 0.24, 0], [0.8, 0.05, 0.8], dark);
+		put.box([t, 0.93, 0], [1.5, 0.06, 3.1], wood);
+		put.tube([t, 1.02, 0], [0.13, 0.16, 0.13], clay);
+		put.ball([t, 1.18, 0], [0.24, 0.22, 0.24], mat("fabric", "#c8894a"));
 	}
-	const deck = node("deck");
-	function part(
-		x: number,
-		y: number,
-		z: number,
-		w: number,
-		h: number,
-		d: number,
-		c: string,
-		parent = deck,
-		form = 0,
-	) {
-		const m =
-			form === 1
-				? B.MeshBuilder.CreateCylinder(
-						"pillar",
-						{ diameter: 1, height: 1, tessellation: 20 },
-						scene,
-					)
-				: form === 2
-					? B.MeshBuilder.CreateSphere(
-							"round",
-							{ diameter: 1, segments: 8 },
-							scene,
-						)
-					: B.MeshBuilder.CreateBox("wall", {}, scene);
-		m.parent = parent;
-		m.position.set(x, y, z);
-		m.scaling.set(w, h, d);
-		let mat = mats.get(c);
-		if (!mat) {
-			mat = new B.StandardMaterial(c, scene);
-			mat.diffuseColor = B.Color3.FromHexString(c);
-			mat.specularColor = B.Color3.Black();
-			if (c === gold) mat.emissiveColor = mat.diffuseColor;
-			mats.set(c, mat);
-		}
-		m.material = mat;
-		return m;
-	}
-	part(0, -1, 18, 250, 0.2, 240, "#468c99");
-	part(-20, 18, 62, 13, 13, 13, gold, deck, 2);
-	for (let i = -10; i <= 10; i++)
-		part(i, -0.16, 0, 0.985, 0.3, 16, i % 2 ? "#ca8460" : "#da966c");
-	for (let i = -5; i <= 5; i++) {
-		part(i * 2, 0.5, 7.4, 0.12, 1, 0.12, wood);
-		part(i * 2, 1.16, 7.4, 0.22, 0.27, 0.22, gold, deck, 2);
-	}
-	part(0, 0.94, 7.4, 20, 0.11, 0.11, wood);
-	for (const s of [-1, 1]) {
-		for (const z of [-4, 5]) {
-			part(8 * s, 2.6, z, 0.24, 5.2, 0.24, wood);
-			part(8 * s, 5.2, z, 4.7, 0.2, 2.4, teal);
-			for (let i = -2; i <= 2; i++)
-				part(8 * s + i, 5.05, z, 0.47, 0.24, 2.45, cream);
-			part(8 * s, 0.52, z, 1.4, 1, 1.4, rose, deck, 1);
-			for (let j = -1; j <= 1; j++)
-				part(8 * s + j * 0.46, 1.5, z, 0.75, 2, 0.8, teal, deck, 2).rotation.z =
-					-j * 0.4;
-		}
-		for (let i = 0; i < 7; i++)
-			part(
-				s * 8,
-				4.6 - 0.55 * Math.sin(i * 0.53),
-				-4 + i * 1.5,
-				0.23,
-				0.35,
-				0.23,
-				gold,
-				deck,
-				2,
-			);
-	}
-	const slots = names.slice(0, publicMode ? 12 : 4);
-	for (const a of publicMode ? [0, 5, -5] : [0]) {
-		part(a, 0.36, 0, 0.44, 0.72, 0.44, wood, deck, 1);
-		part(a, 0.74, 0, 2, 0.1, 3.3, cream);
-	}
-	const flowers = slots.map((_, i) => {
+	names.forEach((_, i) => {
 		const { x, z } = seat(i),
-			dir = i % 2 ? 1 : -1;
-		part(x, 0.22, z, 0.82, 0.44, 0.85, teal);
-		part(x + dir * 0.34, 0.65, z, 0.15, 0.75, 0.85, teal);
-		part(table(i) + dir * 0.68, 0.88, z, 0.16, 0.18, 0.16, rose, deck, 1);
-		part(table(i) + dir * 0.68, 0.97, z, 0.14, 0.01, 0.14, wood, deck, 1);
-		const f = node("garden");
-		f.position.set(
-			publicMode ? (i - 5.5) * 1.17 : [-5.8, -4.3, 4.3, 5.8][i],
-			0,
-			5.5,
-		);
-		part(f.position.x, 0.3, 5.5, 0.8, 0.6, 0.8, peach, deck, 1);
-		part(0, 0.66, 0, 0.08, 1.3, 0.08, teal, f);
-		for (let j = 0; j < 6; j++)
-			part(
-				Math.sin(j * 1.047) * 0.25,
-				1.38 + Math.cos(j * 1.047) * 0.25,
-				0,
-				0.36,
-				0.36,
-				0.21,
-				colors[i],
-				f,
-				2,
-			);
-		part(0, 1.38, -0.1, 0.3, 0.3, 0.3, gold, f, 2);
-		return f;
+			d = i % 2 ? 1 : -1;
+		put.box([x, 0.56, z], [0.62, 0.1, 0.62], cushion);
+		put.box([x + d * 0.3, 0.92, z], [0.06, 0.5, 0.6], wood, [0, 0, -d * 0.1]);
+		for (const a of [-1, 1])
+			for (const b of [-1, 1])
+				put.box([x + a * 0.26, 0.37, z + b * 0.26], [0.05, 0.36, 0.05], wood);
+		const place = table(i) + d * 0.5;
+		put.tube([place, 0.97, z], [0.2, 0.02, 0.2], cup);
+		put.tube([place, 1.02, z], [0.08, 0.09, 0.08], cup, undefined, 1.25);
+		put.tube([place, 1.067, z], [0.088, 0.004, 0.088], tea);
+		const [px, pz] = plot(i);
+		put.tube([px, 0.42, pz], [0.46, 0.42, 0.46], clay, undefined, 1.25);
+		put.tube([px, 0.635, pz], [0.54, 0.01, 0.54], mat("concrete", "#3d2d22"));
 	});
-	const sights = names.map(node);
-	const [palace, gate, spire, tower] = sights;
-	for (let row = 0; row < 5; row++) {
-		const count = 8 - row;
-		part(0, 1.7 + row * 3.4, 27, count * 4, 3.4, 5, rose, palace);
-		part(0, 3.4 + row * 3.4, 27, count * 4 + 0.7, 0.26, 6, cream, palace);
-		for (let i = 0; i < count; i++) {
-			const x = (i - (count - 1) / 2) * 4,
-				y = 1.6 + row * 3.4;
-			part(x, y, 24, 3.2, 3, 1.3, peach, palace);
-			for (const dx of [-0.76, 0.76]) {
-				part(x + dx, y, 23.29, 0.85, 1.5, 0.2, ink, palace);
-				part(x + dx, y + 0.73, 23.29, 0.85, 1, 0.22, ink, palace, 2);
+	for (let i = -9; i <= 9; i++)
+		put.box([i, 0.72, 7.4], [0.05, 1.05, 0.05], dark);
+	put.box([0, 1.26, 7.4], [18.4, 0.07, 0.12], wood);
+	put.box([0, 0.72, 7.4], [18.2, 0.03, 0.03], dark);
+	for (const e of [-1, 1]) {
+		put.box([e * 11.4, 0.75, 1], [2, 1.1, 5.4], wood);
+		put.box([e * 11.3, 1.34, 1], [2.4, 0.08, 5.7], cream);
+		for (const z of [-1.7, 3.7])
+			put.box([e * 11.4, 1.8, z], [0.12, 2.9, 0.12], dark);
+		for (let k = 0; k < 7; k++)
+			put.box(
+				[e * 11.3, 3.25, -1.75 + k * 0.92],
+				[3, 0.06, 0.92],
+				k % 2 ? canvas : cushion,
+				[0, 0, e * 0.12],
+			);
+		for (let k = 0; k < 6; k++)
+			put.tube([e * 11.2, 1.46, -1 + k * 0.7], [0.14, 0.18, 0.14], cup);
+		for (const z of [-6.4, 9.8]) {
+			put.tube([e * 9.2, 0.5, z], [0.9, 0.62, 0.9], clay, undefined, 1.25);
+			plant("shrub", cx + s * e * 9.2, 0.8, cz + s * z, 1.7);
+		}
+		put.tube([e * 9.1, 2.1, -5.4], [0.09, 4, 0.09], dark);
+		put.tube([e * 9.1, 2.1, 6.9], [0.09, 4, 0.09], dark);
+		for (let k = 0; k <= 16; k++) {
+			const t = k / 16,
+				y = 4 - Math.sin(t * Math.PI) * 0.75;
+			put.ball([e * 9.1, y, -5.4 + t * 12.3], [0.1, 0.13, 0.1], bulb);
+			put.box(
+				[e * 9.1, y + 0.07, -5.4 + t * 12.3],
+				[0.015, 0.015, 0.78],
+				dark,
+				[-Math.cos(t * Math.PI) * -0.19, 0, 0],
+			);
+		}
+	}
+}
+/** Original stylised landmark views that stand behind each square. */
+export function landmark(scene: B.Scene, put: Tools, index: number) {
+	const mat = (kind: Kind, hex: string) => material(scene, kind, hex);
+	const rose = mat("plaster", "#b4624e"),
+		peach = mat("plaster", "#cd8a6c"),
+		cream = mat("plaster", "#f0dfc4"),
+		sand = mat("stone", "#cfa886"),
+		ink = mat("glass", "#ffffff"),
+		steel = mat("metal", "#a9b4bb"),
+		gold = mat("metal", "#d9a948"),
+		lime = mat("stone", "#cfc6b4");
+	put.box([0, 0.05, 36], [58, 0.2, 40], mat("paving", "#c4b7a6"));
+	if (index === 0)
+		for (let row = 0; row < 5; row++) {
+			const count = 8 - row,
+				base = row * 3.4;
+			put.box([0, base + 1.7, 27], [count * 4, 3.4, 5], rose);
+			put.box([0, base + 3.4, 27], [count * 4 + 0.7, 0.26, 6], cream);
+			for (let i = 0; i < count; i++) {
+				const x = (i - (count - 1) / 2) * 4,
+					y = base + 1.6;
+				put.box([x, y, 24], [3.2, 3, 1.3], peach);
+				for (const dx of [-0.76, 0.76]) {
+					put.box([x + dx, y, 23.29], [1.05, 1.7, 0.16], cream);
+					put.ball([x + dx, y + 0.8, 23.29], [1.05, 1.1, 0.18], cream);
+					put.box([x + dx, y, 23.25], [0.8, 1.6, 0.2], ink);
+					put.ball([x + dx, y + 0.76, 23.25], [0.8, 0.9, 0.22], ink);
+				}
+				put.box([x, y - 1, 23.06], [3, 0.4, 0.6], cream);
+				put.ball([x, y + 1.55, 24], [3.3, 1.3, 2.3], peach);
+				put.box([x, y + 1.5, 23.6], [3.5, 0.12, 1.9], cream);
+				if (row === 4) put.tube([x, y + 2.5, 24], [0.2, 1.3, 0.2], gold);
 			}
-			part(x, y - 0.7, 23.06, 3, 0.48, 0.5, cream, palace);
-			part(x, y + 1.6, 24, 3.2, 1.2, 2.2, peach, palace, 2);
-			if (row === 4) part(x, y + 2.4, 24, 0.22, 1.2, 0.22, gold, palace);
 		}
-	}
-	for (const s of [-1, 1]) {
-		part(s * 5, 6, 25, 5, 12, 6, peach, gate);
-		for (const y of [1, 2, 10, 11])
-			part(s * 5, y, 25, 5.6, 0.45, 6.4, cream, gate);
-		part(s * 5, 6, 21.9, 3, 6, 0.3, rose, gate);
-	}
-	part(0, 13, 25, 16, 4, 6, peach, gate);
-	part(0, 15, 25, 17, 0.55, 7, cream, gate);
-	part(0, 16, 25, 12, 1.6, 5, rose, gate);
-	for (let i = 0; i < 12; i++) {
-		const a = (Math.PI * (i + 0.5)) / 12;
-		part(
-			3 * Math.cos(a),
-			9 + 3 * Math.sin(a),
-			24.8,
-			0.87,
-			1,
-			6.1,
-			cream,
-			gate,
-		).rotation.z = a - Math.PI / 2;
-	}
-	for (let i = 0; i < 12; i++) {
-		const w = 10 - i * 0.75;
-		part(Math.sin(i) * 0.55, 1.4 + i * 2.8, 49, w, 2.8, w, blue, spire, 1);
-		for (let j = 0; j < 5; j++)
-			part(
-				Math.sin(i) * 0.55,
-				0.3 + j * 0.55 + i * 2.8,
-				49,
-				w + 0.1,
-				0.08,
-				w + 0.1,
+	if (index === 1) {
+		for (const s of [-1, 1]) {
+			put.box([s * 5, 6, 25], [5, 12, 6], sand);
+			for (const y of [0.6, 1.6, 9.8, 10.8])
+				put.box([s * 5, y, 25], [5.5, 0.4, 6.4], cream);
+			put.box([s * 5, 5.6, 21.95], [2.6, 6, 0.2], rose);
+		}
+		put.box([0, 13.4, 25], [15, 3.4, 6], sand);
+		put.box([0, 15, 25], [16.4, 0.5, 7], cream);
+		put.box([0, 16, 25], [11.6, 1.6, 5], sand);
+		put.box([0, 17, 25], [7, 0.8, 3.6], cream);
+		for (let i = 0; i < 16; i++) {
+			const a = (Math.PI * (i + 0.5)) / 16;
+			put.box(
+				[2.8 * Math.cos(a), 9 + 2.8 * Math.sin(a), 25],
+				[0.75, 0.72, 6.2],
 				cream,
-				spire,
-				1,
+				[0, 0, a - Math.PI / 2],
 			);
-	}
-	part(0, 36, 49, 0.23, 9, 0.23, ink, spire);
-	for (let i = -6; i <= 6; i++) {
-		if (!i) continue;
-		const h = 4 + ((i * i * 5) % 13);
-		part(i * 6, h / 2, 55, 5, h, 7, blue, tower);
-		for (let j = 1; j < h; j += 2)
-			part(i * 6, j, 51.4, 4, 0.32, 0.2, gold, tower);
-	}
-	for (const [w, h] of [
-		[14, 6],
-		[10, 12],
-		[7, 24],
-		[5, 28],
-		[3, 31],
-		[1, 35],
-	]) {
-		part(0, h / 2, 43, w, h, w, cream, tower);
-		for (let i = 1; i < w; i++)
-			part(i - w / 2, h / 2, 42.9 - w / 2, 0.45, h - 0.6, 0.21, ink, tower);
-	}
-	part(0, 36, 43, 0.16, 6, 0.16, gold, tower);
-	for (const root of [deck, ...sights]) {
-		const meshes = root.getChildMeshes() as B.Mesh[];
-		for (const mat of mats.values()) {
-			const group = meshes.filter((m) => m.material === mat);
-			if (group.length < 2) continue;
-			const merged = B.Mesh.MergeMeshes(group, true, true);
-			if (merged) merged.parent = root;
+			put.box(
+				[3.3 * Math.cos(a), 9.6 + 3 * Math.sin(a), 25],
+				[1, 1.2, 5.9],
+				sand,
+				[0, 0, a - Math.PI / 2],
+			);
 		}
 	}
-	const guests = slots.map((name, i) => {
-		const { root, pose } = human(scene, colors[i], i);
-		const badge = B.MeshBuilder.CreatePlane(
-			name,
-			{ width: 2.3, height: 0.56 },
-			scene,
-		);
-		badge.parent = root;
-		badge.position.y = 2.25;
-		badge.billboardMode = B.Mesh.BILLBOARDMODE_ALL;
-		const tex = new B.DynamicTexture(
-			name,
-			{ width: 256, height: 64 },
-			scene,
-			false,
-		);
-		const mat = new B.StandardMaterial(name, scene);
-		mat.emissiveTexture = tex;
-		mat.disableLighting = true;
-		badge.material = mat;
-		return { root, pose, tex, label: "" };
-	});
-	let view: View | undefined,
-		angle = 0;
-	canvas.onpointermove = (e) => {
-		if (e.buttons === 1)
-			angle = Math.max(-0.95, Math.min(0.95, angle + e.movementX * 0.005));
-	};
-	function resize() {
-		engine.resize();
-	}
-	window.addEventListener("resize", resize);
-	engine.runRenderLoop(() => {
-		if (!view) return;
-		const me = view.people.find((p) => p.id === view?.me);
-		if (!me) return;
-		scene.clearColor = B.Color4.FromHexString(
-			["#ffd3acff", "#bcdfeaff", "#e2b6caff", "#889bd0ff"][me.place],
-		);
-		sights.forEach((r, i) => {
-			r.setEnabled(i === me.place);
-		});
-		flowers.forEach((r, i) => {
-			r.setEnabled(!!((view?.flowers[me.place] ?? 0) & (1 << i)));
-		});
-		guests.forEach((g, i) => {
-			const p = view?.people.find((u) => u.id === i && u.place === me.place);
-			g.root.setEnabled(!!p);
-			if (!p) return;
-			const label = p.sign || names[i] + (i === me.id ? " · You" : "");
-			if (g.label !== label) {
-				g.label = label;
-				g.tex.drawText(
-					label,
-					null,
-					45,
-					"bold 35px Arial",
-					colors[i],
-					ink,
-					true,
+	if (index === 2) {
+		for (let i = 0; i < 12; i++) {
+			const w = 10 - i * 0.75,
+				lean = Math.sin(i) * 0.55;
+			put.tube([lean, 1.4 + i * 2.8, 44], [w, 2.8, w], ink, undefined, 1, 22);
+			for (let k = 0; k < 9; k++) {
+				const a = k * 0.698;
+				put.box(
+					[
+						lean + (Math.sin(a) * w) / 2,
+						1.4 + i * 2.8,
+						44 + (Math.cos(a) * w) / 2,
+					],
+					[0.16, 2.8, 0.3],
+					steel,
+					[0, a, 0],
 				);
 			}
-			g.root.position = B.Vector3.Lerp(
-				g.root.position,
-				new V(p.x, 0, p.z),
-				Math.min(1, engine.getDeltaTime() / 90),
-			);
-			const dx = p.x - g.root.position.x,
-				dz = p.z - g.root.position.z;
-			const moving = Math.hypot(dx, dz) > 0.04 && !p.sitting;
-			g.root.rotation.y = p.sitting
-				? ((i % 2 ? -1 : 1) * Math.PI) / 2
-				: moving
-					? Math.atan2(dx, dz)
-					: Math.PI;
-			g.pose(moving, p.sitting, !!p.sign, p.look);
-		});
-		const wide = Math.max(1, 1.3 / engine.getAspectRatio(camera));
-		camera.position.set(
-			me.x * 0.4 + Math.sin(angle) * 12,
-			5.3,
-			me.z * 0.28 - 12 * wide * Math.cos(angle),
+			for (let j = 0; j < 3; j++)
+				put.tube(
+					[lean, 0.4 + j * 0.93 + i * 2.8, 44],
+					[w + 0.16, 0.12, w + 0.16],
+					steel,
+					undefined,
+					1,
+					22,
+				);
+		}
+		put.tube([0, 38, 44], [0.6, 9, 0.6], steel, undefined, 0.1);
+	}
+	if (index === 3) {
+		for (const [w, h] of [
+			[14, 6],
+			[10, 12],
+			[7, 24],
+			[5, 28],
+			[3, 31],
+			[1, 35],
+		]) {
+			put.box([0, h / 2, 43], [w, h, w], lime);
+			put.box([0, h, 43], [w + 0.3, 0.3, w + 0.3], cream);
+			for (let i = 1; i < w; i++) {
+				put.box([i - w / 2, h / 2, 42.94 - w / 2], [0.5, h - 0.7, 0.16], ink);
+				put.box(
+					[w / 2 + 0.06, h / 2, 43 - w / 2 + i],
+					[0.16, h - 0.7, 0.5],
+					ink,
+				);
+			}
+		}
+		put.tube([0, 37, 43], [0.3, 7, 0.3], steel, undefined, 0.15);
+	}
+}
+/** People and shared flowers in whichever square the room is visiting. */
+export function company(scene: B.Scene) {
+	type Guest = ReturnType<typeof human> & {
+		badge: B.Mesh;
+		tex: B.DynamicTexture;
+		label: string;
+		place: number;
+	};
+	const guests = new Map<number, Guest>(),
+		flowers = new Map<string, B.TransformNode>();
+	const world = (place: number, x: number, z: number) => {
+		const [a, b] = squares[place],
+			s = Math.sign(b);
+		return new B.Vector3(a + x * s, 0.23, b + z * s);
+	};
+	function meet(id: number) {
+		const found = guests.get(id);
+		if (found) return found;
+		const person = human(scene, colors[id], id);
+		const badge = B.MeshBuilder.CreatePlane(
+			`no-shadow ${names[id]}`,
+			{ width: 1.3, height: 0.3 },
+			scene,
 		);
-		camera.setTarget(new V(me.x * 0.24, 3.6, 3));
-		scene.render();
-	});
+		badge.parent = person.root;
+		badge.position.y = 2.12;
+		badge.billboardMode = B.Mesh.BILLBOARDMODE_ALL;
+		const tex = new B.DynamicTexture(
+			names[id],
+			{ width: 416, height: 96 },
+			scene,
+			true,
+		);
+		tex.hasAlpha = true;
+		const mat = new B.StandardMaterial(names[id], scene);
+		mat.emissiveTexture = tex;
+		mat.fogEnabled = false;
+		mat.opacityTexture = tex;
+		mat.disableLighting = true;
+		badge.material = mat;
+		const guest = { ...person, badge, tex, label: "", place: -1 };
+		guests.set(id, guest);
+		return guest;
+	}
+	function write(guest: Guest, label: string) {
+		if (guest.label === label) return;
+		guest.label = label;
+		const c = guest.tex.getContext() as CanvasRenderingContext2D;
+		c.clearRect(0, 0, 416, 96);
+		c.fillStyle = "#0c1519";
+		c.beginPath();
+		c.roundRect(4, 4, 408, 88, 44);
+		c.fill();
+		c.fillStyle = "#ffffff";
+		c.font = "600 46px system-ui";
+		c.textAlign = "center";
+		c.textBaseline = "middle";
+		c.fillText(label, 208, 50, 380);
+		guest.tex.update();
+	}
+	function grow(place: number, id: number) {
+		const root = new B.TransformNode("garden", scene),
+			[x, z] = plot(id);
+		root.position.copyFrom(world(place, x, z));
+		const put = builder(scene, root),
+			green = material(scene, "fabric", "#4f7a45"),
+			petal = material(scene, "fabric", colors[id]);
+		put.tube([0, 0.72, 0], [0.025, 0.64, 0.025], green);
+		for (const s of [-1, 1])
+			put.ball([s * 0.09, 0.62, 0], [0.2, 0.05, 0.09], green, [0, 0, s * 0.6]);
+		for (let j = 0; j < 8; j++) {
+			const a = j * 0.785;
+			put.ball(
+				[Math.sin(a) * 0.09, 1.05, Math.cos(a) * 0.09],
+				[0.09, 0.03, 0.17],
+				petal,
+				[-0.35, a, 0],
+			);
+		}
+		put.ball(
+			[0, 1.06, 0],
+			[0.09, 0.06, 0.09],
+			material(scene, "fabric", "#e3b04a"),
+		);
+		put.done();
+		return root;
+	}
 	return {
-		update: (v: View) => {
-			view = v;
+		/** Draws the room and returns where this player stands. */
+		show(view: View, dt: number) {
+			const me = view.people.find((p) => p.id === view.me);
+			if (!me) return;
+			for (const [id, guest] of guests)
+				if (!view.people.some((p) => p.id === id && p.place === me.place)) {
+					guest.root.setEnabled(false);
+					guest.rest();
+					guest.place = -1;
+				}
+			for (const p of view.people) {
+				if (p.place !== me.place) continue;
+				const guest = meet(p.id),
+					{ root } = guest,
+					goal = world(p.place, p.x, p.z),
+					south = squares[p.place][1] < 0 ? Math.PI : 0;
+				root.setEnabled(true);
+				write(guest, p.sign || names[p.id] + (p.id === me.id ? " · You" : ""));
+				if (guest.place !== p.place) root.position.copyFrom(goal);
+				guest.place = p.place;
+				const gap = B.Vector3.Distance(goal, root.position),
+					moving = gap > 0.06 && !p.sitting;
+				const heading = Math.atan2(
+					goal.x - root.position.x,
+					goal.z - root.position.z,
+				);
+				B.Vector3.LerpToRef(root.position, goal, ease(dt, 8), root.position);
+				root.rotation.y = turn(
+					root.rotation.y,
+					p.sitting
+						? south + ((p.id % 2 ? -1 : 1) * Math.PI) / 2
+						: moving
+							? heading
+							: root.rotation.y,
+					ease(dt, 9),
+				);
+				guest.pose(
+					moving,
+					p.sitting,
+					!!p.sign,
+					p.look,
+					gap > 0.35,
+					p.id === me.id,
+					1.2,
+				);
+			}
+			squares.forEach((_, place) => {
+				for (let id = 0; id < names.length; id++) {
+					const key = `${place}/${id}`,
+						planted = !!(view.flowers[place] & (1 << id));
+					let bloom = flowers.get(key);
+					if (planted && !bloom) {
+						bloom = grow(place, id);
+						flowers.set(key, bloom);
+					}
+					bloom?.setEnabled(planted);
+				}
+			});
+			return { place: me.place, at: guests.get(me.id)?.root.position };
 		},
-		dispose: () => {
-			window.removeEventListener("resize", resize);
-			engine.dispose();
+		hide() {
+			for (const guest of guests.values()) {
+				guest.root.setEnabled(false);
+				guest.place = -1;
+			}
+			for (const bloom of flowers.values()) bloom.setEnabled(false);
 		},
 	};
 }

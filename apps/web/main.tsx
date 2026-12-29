@@ -1,79 +1,45 @@
+import { savePhoto } from "./photo";
 import { Avatar } from "./Avatar";
 import { chooseLook } from "./look";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { products, money, total } from "../../packages/contracts/shop.ts";
-import { safe } from "../../packages/contracts/world.ts";
 import "./style.css";
-import { Drive } from "./Drive";
-import { Meet } from "./Meet";
+import { Drive, type Room } from "./Drive";
+import type { Spot } from "./city";
+import { audible, setAudible } from "./sound";
 import "./meet.css";
-const key = "rose-v1";
-const initial = { x: 0, z: -4, low: false };
-const guest = { ...initial };
+const key = "world-v2";
+const guest: { low: boolean; spot?: Spot } = { low: false };
 try {
 	const g = JSON.parse(localStorage.getItem(key) || "null");
-	if (g && safe(g.x, g.z))
-		Object.assign(guest, { x: g.x, z: g.z, low: g.low === true });
+	guest.low = g?.low === true;
+	const s = g?.spot;
+	if (s && [s.x, s.z, s.yaw].every(Number.isFinite))
+		guest.spot = { x: s.x, z: s.z, yaw: s.yaw, driving: s.driving === true };
 } catch {}
 function save() {
 	try {
 		localStorage.setItem(key, JSON.stringify(guest));
 	} catch {}
 }
-function Game({ shop }: { shop: () => void }) {
-	const ref = useRef<HTMLCanvasElement>(null);
-	const [message, set] = useState("Loading plaza…");
-	const [near, prompt] = useState(false);
-	useEffect(() => {
-		let active = true,
-			stop: (() => void) | undefined;
-		import("./world")
-			.then(({ start }) => {
-				if (active && ref.current) {
-					stop = start(ref.current, guest, prompt, save);
-					set("");
-				}
-			})
-			.catch(() => {
-				if (active) set("3D unavailable. Browse the catalog below.");
-			});
-		return () => {
-			active = false;
-			stop?.();
-		};
-	}, []);
-	return (
-		<>
-			<canvas aria-label="Rose Bazaar" ref={ref} />
-			<aside>
-				{message ||
-					"WASD or arrows to walk · Drag to look · Follow the teal awning"}{" "}
-				{(near || message.startsWith("3D")) && (
-					<button type="button" onClick={shop}>
-						Enter shop
-					</button>
-				)}
-			</aside>
-		</>
-	);
+function invited(): Room {
+	const plaza = /^#plaza-([1-9]|1[0-9]|20)$/.exec(location.hash);
+	if (plaza) return Number(plaza[1]);
+	return /^#[a-f0-9-]{36}$/.test(location.hash) ? "private" : "";
 }
 function App() {
-	const [plaza, change] = useState(
-		/^#plaza-([1-9]|1[0-9]|20)$/.test(location.hash)
-			? Number(location.hash.slice(7))
-			: 1,
-	);
-	const [page, go] = useState(
-			/^#plaza-([1-9]|1[0-9]|20)$/.test(location.hash)
-				? "plaza"
-				: /^#[a-f0-9-]{36}$/.test(location.hash)
-					? "meet"
-					: "home",
-		),
+	const [room, join] = useState<Room>(invited);
+	const [page, go] = useState(room ? "world" : "home"),
 		[q, update] = useState([0, 0, 0]),
 		[low, quality] = useState(guest.low);
-	const [playing, play] = useState(false);
+	const [playing, play] = useState(!!room),
+		[loud, hush] = useState(audible);
+	useEffect(() => {
+		// Fetch the world while the visitor reads the front page.
+		const early = setTimeout(() => import("./city").catch(() => {}), 400);
+		return () => clearTimeout(early);
+	}, []);
 	const sum = total(q);
 	function button(label: string, fn: () => void) {
 		return (
@@ -82,24 +48,30 @@ function App() {
 			</button>
 		);
 	}
+	function enter(next: Room) {
+		play(true);
+		join(next);
+		go("world");
+	}
 	function back() {
-		go(playing ? "game" : "home");
+		go(playing ? "world" : "home");
 	}
 	return (
 		<>
 			<header>
 				<strong>✳ Parallel World</strong>
 				<nav>
-					{page !== "plaza" &&
-						page !== "meet" &&
-						page !== "shop" &&
-						button("Catalog", () => go("shop"))}
-					{page !== "plaza" &&
-						page !== "meet" &&
+					{button(loud ? "Sound on" : "Sound off", () => {
+						setAudible(!loud);
+						hush(!loud);
+					})}
+					{!room && page !== "shop" && button("Catalog", () => go("shop"))}
+					{!room &&
 						button(`Bag (${q.reduce((a, b) => a + b, 0)})`, () => go("bag"))}
 					{page !== "home" &&
 						button("Exit", () => {
 							play(false);
+							join("");
 							go("home");
 						})}
 				</nav>
@@ -109,26 +81,21 @@ function App() {
 					<section>
 						<small>JAIPUR　DELHI　DUBAI　NEW YORK</small>
 						<h1>
-							City
+							One
 							<br />
-							Drive
+							City
 						</h1>
 						<p>
-							Race through four districts, run a studio delivery or park up and
-							explore on foot. Find your home at H on the map.
+							One world, four districts. Drive the streets, browse Rose Bazaar,
+							head home to your loft or sit down for chai in a café square.
 						</p>
 						<p>
-							Meet up to three friends at Sky Café. Share chai, plant flowers
-							and travel together.
+							Friends join you on the same map. There is nothing you have to do
+							here.
 						</p>
-						{button("Choose avatar", () => go("avatar"))}{" "}
-						{button("Join World Plaza", () => go("plaza"))}{" "}
-						{button("Meet at Sky Café", () => go("meet"))}{" "}
-						{button("Drive the city  →", () => go("city"))}{" "}
-						{button("Play as guest · Bazaar", () => {
-							play(true);
-							go("game");
-						})}
+						{button("Enter the world  →", () => enter(""))}{" "}
+						{button("Meet friends", () => enter("private"))}{" "}
+						{button("Choose avatar", () => go("avatar"))}
 						<p>
 							<label>
 								<input
@@ -143,8 +110,10 @@ function App() {
 								Low graphics
 							</label>{" "}
 							{button("Reset progress", () => {
-								Object.assign(guest, initial);
+								guest.low = false;
+								guest.spot = undefined;
 								chooseLook();
+								savePhoto();
 								quality(false);
 								try {
 									localStorage.removeItem(key);
@@ -156,12 +125,21 @@ function App() {
 				</main>
 			)}
 			{page === "avatar" && <Avatar back={() => go("home")} />}
-			{page === "game" && <Game shop={() => go("shop")} />}
-			{page === "plaza" && (
-				<Meet key={plaza} low={low} plaza={plaza} change={change} />
+			{playing && (
+				<div hidden={page !== "world"}>
+					<Drive
+						low={low}
+						room={room}
+						join={join}
+						shop={() => go("shop")}
+						saved={guest.spot}
+						save={(spot) => {
+							guest.spot = spot;
+							save();
+						}}
+					/>
+				</div>
 			)}
-			{page === "meet" && <Meet low={low} />}
-			{page === "city" && <Drive low={low} meet={() => go("plaza")} />}
 			{["shop", "bag", "done"].includes(page) && (
 				<main>
 					<small>ROSE BAZAAR　 /　 SIMULATED LISTINGS</small>

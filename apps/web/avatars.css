@@ -85,3 +85,92 @@
 		padding: 10px 14px;
 	}
 }
+.studio .selfie {
+	padding: 18px;
+	margin-bottom: 20px;
+	border: 1px solid #d4c8a8;
+	border-radius: 18px;
+	background: #f9eed9;
+}
+.selfie p {
+	font-size: 14px;
+	line-height: 1.4;
+	margin: 10px 0;
+}
+.upload {
+	display: block;
+	font-weight: bold;
+}
+.upload input {
+	display: block;
+	margin-top: 6px;
+	width: 100%;
+}
+.upload input::file-selector-button,
+.selfie button {
+	background: #14564e;
+	color: white;
+	padding: 10px 13px;
+	border: 0;
+	border-radius: 20px;
+	cursor: pointer;
+}
+.alignment {
+	display: flex;
+	justify-content: center;
+}
+.selfie .photoFrame {
+	position: relative;
+	padding: 0;
+	border-radius: 0;
+	cursor: crosshair;
+	max-width: 100%;
+	line-height: 0;
+}
+.photoFrame canvas {
+	display: block;
+	width: auto;
+	height: auto;
+	max-width: 100%;
+	max-height: 350px;
+}
+.photoFrame span {
+	pointer-events: none;
+	position: absolute;
+	transform: translate(-50%, -50%);
+	font-size: 11px;
+	width: 19px;
+	height: 19px;
+	line-height: 17px;
+	border-radius: 50%;
+	border: 1px solid white;
+	background: #103939a8;
+}
+.photoFrame .chosen,
+.marks button[aria-pressed="true"] {
+	background: #ffce74;
+	color: #173a35;
+}
+.marks {
+	display: flex;
+	gap: 5px;
+	flex-wrap: wrap;
+	margin-bottom: 8px;
+}
+.marks button {
+	font-size: 12px;
+}
+.selfie .clearPhoto {
+	background: none;
+	color: #923d24;
+}
+.studio button:disabled {
+	opacity: 0.55;
+	cursor: default;
+}
+@media (max-width: 760px) {
+	.studio:has(.photoFrame) .portrait {
+		height: 36dvh;
+		position: relative;
+	}
+}

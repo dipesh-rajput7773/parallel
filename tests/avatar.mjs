@@ -46,13 +46,15 @@ try {
 		"true",
 	);
 	await ready();
-	for(let i=0;i<12;i++){
-if(i===0||i===3)continue
-await p.locator(".looks button").nth(i).click()
-await ready()
-await p.locator("canvas").screenshot({path:`apps/web/dist/look-${i}.jpg`})
-}
-assert.deepEqual(errors, []);
+	for (let i = 0; i < 12; i++) {
+		if (i === 0 || i === 3) continue;
+		await p.locator(".looks button").nth(i).click();
+		await ready();
+		await p
+			.locator("canvas")
+			.screenshot({ path: `apps/web/dist/look-${i}.jpg` });
+	}
+	assert.deepEqual(errors, []);
 	console.log("Avatar previews, walking and restored choice passed");
 } finally {
 	await browser?.close();

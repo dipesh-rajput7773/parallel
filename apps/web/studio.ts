@@ -1,9 +1,11 @@
+import type { Photo } from "./photo";
 import * as B from "babylonjs";
 import { rig } from "./actors";
 export function studio(
 	canvas: HTMLCanvasElement,
 	id: number,
 	done: (ok: boolean) => void,
+	photo?: Photo,
 ) {
 	const engine = new B.Engine(canvas, true, { preserveDrawingBuffer: true });
 	const scene = new B.Scene(engine);
@@ -50,7 +52,7 @@ export function studio(
 	};
 	const resize = () => engine.resize();
 	window.addEventListener("resize", resize);
-	rig(scene, root, id)
+	rig(scene, root, id, photo)
 		.then((actor) => {
 			if (!actor) return;
 			engine.runRenderLoop(() => {

@@ -1,13 +1,38 @@
 import { Phone } from "./Phone";
 import { useEffect, useState, useRef } from "react";
-import type { Hud } from "./city";
+import type { Hud, Spot } from "./city";
+import { Meet } from "./Meet";
+import { fort } from "../../packages/contracts/land.ts";
 import {
 	brands,
 	displays,
 	stops,
 	home,
+	bazaar,
+	squares,
 } from "../../packages/contracts/city.ts";
-export function Drive({ low, meet }: { low: boolean; meet: () => void }) {
+export type World = Omit<ReturnType<typeof import("./city").city>, "stop">;
+/** "" roams alone, "private" opens an invite room and a number joins that plaza. */
+export type Room = "" | "private" | number;
+export function Drive({
+	low,
+	room,
+	join,
+	shop,
+	saved,
+	save,
+}: {
+	low: boolean;
+	room: Room;
+	join: (room: Room) => void;
+	shop: () => void;
+	saved?: Spot;
+	save: (spot: Spot) => void;
+}) {
+	const world = useRef<World>(null),
+		cafe = useRef<HTMLDialogElement>(null);
+	const props = useRef({ shop, saved, save });
+	props.current = { shop, saved, save };
 	const canvas = useRef<HTMLCanvasElement>(null);
 	const [hud, show] = useState<Hud>(),
 		[brand, open] = useState(-1),
@@ -18,12 +43,27 @@ export function Drive({ low, meet }: { low: boolean; meet: () => void }) {
 			stop: (() => void) | undefined;
 		import("./city")
 			.then(({ city }) => {
-				if (live && canvas.current)
-					stop = city(canvas.current, low, show, (i) => {
-						open(i);
-						dialog.current?.showModal();
-						window.dispatchEvent(new Event("blur"));
-					});
+				if (live && canvas.current) {
+					const made = city(
+						canvas.current,
+						low,
+						show,
+						(i) => {
+							open(i);
+							dialog.current?.showModal();
+							window.dispatchEvent(new Event("blur"));
+						},
+						(door) => {
+							window.dispatchEvent(new Event("blur"));
+							if (door === "shop") props.current.shop();
+							else cafe.current?.showModal();
+						},
+						props.current.saved,
+						(spot) => props.current.save(spot),
+					);
+					world.current = made;
+					stop = made.stop;
+				}
 			})
 			.catch((e) => {
 				console.error(e);
@@ -31,16 +71,20 @@ export function Drive({ low, meet }: { low: boolean; meet: () => void }) {
 			});
 		return () => {
 			live = false;
+			world.current = null;
 			stop?.();
 		};
 	}, [low]);
-	function pin([x, z]: number[], name: string, angle = 0) {
+	const far = !!hud && Math.max(Math.abs(hud.x), Math.abs(hud.z)) > 80,
+		scale = far ? 0.112 : 0.61;
+	function pin([x, z]: number[], name: string, angle = 0, key = name) {
 		return (
 			<i
-				key={name}
+				key={key}
+				className={name === "▲" ? "you" : name === "◎" ? "goal" : undefined}
 				style={{
-					left: `${50 + x * 0.61}%`,
-					top: `${50 - z * 0.61}%`,
+					left: `${50 + x * scale}%`,
+					top: `${50 - z * scale}%`,
 					transform: `translate(-50%,-50%) rotate(${angle}rad)`,
 				}}
 			>
@@ -49,11 +93,11 @@ export function Drive({ low, meet }: { low: boolean; meet: () => void }) {
 		);
 	}
 	return (
-		<div className="drive">
+		<div className={room ? "drive together" : "drive"}>
 			<canvas aria-label="City drive" ref={canvas} />
 			{hud ? (
 				<>
-					<Phone canvas={canvas} hud={hud} meet={meet} />
+					{!room && <Phone canvas={canvas} hud={hud} meet={() => join(1)} />}
 					<div className="mission">
 						<b>{hud.place}</b>
 						<br />
@@ -61,9 +105,17 @@ export function Drive({ low, meet }: { low: boolean; meet: () => void }) {
 						<br />M · Switch mission　 R · Restart
 					</div>
 					{!hud.inside && (
-						<div className="map">
-							{stops.map((p, i) => pin(p, String(i + 1)))}
-							{pin(home, "H")}
+						<div className={far ? "map far" : "map"}>
+							{far ? (
+								pin(fort, "⛫")
+							) : (
+								<>
+									{stops.map((p, i) => pin(p, String(i + 1)))}
+									{pin(home, "H")}
+									{pin(bazaar, "B")}
+									{squares.map((p, i) => pin(p, "☕", 0, `cafe ${i}`))}
+								</>
+							)}
 							{hud.target.length > 0 && pin(hud.target, "◎")}
 							{pin([hud.x, hud.z], "▲", hud.angle)}
 						</div>
@@ -72,10 +124,23 @@ export function Drive({ low, meet }: { low: boolean; meet: () => void }) {
 						<b>
 							{hud.speed} km/h　 {hud.action}
 						</b>
-						<br />
-						WASD / arrows · Space brake · Drag camera
-						<br />
-						Before starting or after R · 1–4 showrooms · 5 home
+						{hud.door && (
+							<button
+								type="button"
+								onClick={() =>
+									hud.door === "shop" ? shop() : cafe.current?.showModal()
+								}
+							>
+								{hud.door === "shop" ? "Enter shop" : "Meet people"}
+							</button>
+						)}
+						<span className="hint">
+							WASD / arrows to move · Shift to run · Space to brake · Drag to
+							look
+							<br />
+							Jump before a run · 1–4 showrooms · 5 home · 6 Bazaar · 7 café · 8
+							fort
+						</span>
 					</aside>
 				</>
 			) : (
@@ -83,6 +148,41 @@ export function Drive({ low, meet }: { low: boolean; meet: () => void }) {
 					{failed ? "3D unavailable. Open Catalog above." : "Loading city…"}
 				</aside>
 			)}
+			{room && (hud || failed) && (
+				<Meet
+					key={room}
+					world={world}
+					canvas={canvas}
+					plaza={room === "private" ? 0 : room}
+					change={join}
+					leave={() => join("")}
+				/>
+			)}
+			<dialog ref={cafe} className="door">
+				<h2>Sky Café</h2>
+				<p>Meet other guests in this square, or open a table for friends.</p>
+				<button
+					type="button"
+					onClick={() => {
+						cafe.current?.close();
+						join(1);
+					}}
+				>
+					Join World Plaza
+				</button>{" "}
+				<button
+					type="button"
+					onClick={() => {
+						cafe.current?.close();
+						join("private");
+					}}
+				>
+					Private table
+				</button>{" "}
+				<button type="button" onClick={() => cafe.current?.close()}>
+					Keep walking
+				</button>
+			</dialog>
 			<dialog ref={dialog}>
 				<small>UNOFFICIAL CONCEPT SHOWROOM</small>
 				<h2>{brands[brand]}</h2>

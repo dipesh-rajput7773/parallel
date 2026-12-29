@@ -201,11 +201,11 @@ aside {
 	font: bold 12px Arial;
 	color: white;
 }
-.map i:nth-child(6) {
+.map i.goal {
 	color: #55ffd9;
 	font-size: 23px;
 }
-.map i:last-child {
+.map i.you {
 	color: #ffba43;
 	font-size: 17px;
 	text-shadow: 0 1px 3px black;
@@ -232,4 +232,51 @@ dialog::backdrop {
 	.drive aside {
 		font-size: 12px;
 	}
+}
+.drive aside button {
+	padding: 8px 16px;
+	margin-left: 12px;
+}
+.hint {
+	display: block;
+	overflow: hidden;
+	animation: settle 0.8s 14s ease forwards;
+}
+.drive aside:hover .hint {
+	animation: none;
+}
+@keyframes settle {
+	from {
+		max-height: 90px;
+		max-width: 480px;
+	}
+	to {
+		max-height: 0;
+		max-width: 0;
+		opacity: 0;
+	}
+}
+.together > canvas {
+	width: calc(100% - 340px);
+}
+.together .mission,
+.together .map,
+.together > aside {
+	display: none;
+}
+@media (max-width: 960px) {
+	.together > canvas {
+		width: 100%;
+		height: 52dvh;
+	}
+}
+.map.far {
+	background:
+		linear-gradient(#62758a, #62758a) center / 18% 18% no-repeat,
+		linear-gradient(90deg, transparent 49%, #8b98a5 49% 51%, transparent 51%),
+		linear-gradient(transparent 49%, #8b98a5 49% 51%, transparent 51%),
+		#39452f;
+}
+.map.far i:not(.you, .goal) {
+	font-size: 10px;
 }

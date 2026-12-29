@@ -1,6 +1,6 @@
-# Parallel World · Sky Café, City Drive and Rose Bazaar
+# Parallel World · one city
 
-Local desktop prototype based on [PRD v0.1](Parallel_World_PRD_v0.1.md). Use Node 24 and npm from the repository root.
+Local desktop prototype based on [PRD v0.1](Parallel_World_PRD_v0.1.md). Everything happens on a single map: four districts with traffic, showrooms, your home, Rose Bazaar and four café squares where guests meet, surrounded by open country you can drive through. Use Node 24 and npm from the repository root.
 
 ```sh
 npm ci
@@ -9,44 +9,49 @@ npm run dev
 
 ## Character studio
 
-Open **Choose avatar** to preview 12 looks. Drag to rotate, switch between Face, Full body and Walk, then select **Use this avatar**. Your choice stays on this device until you reset progress. The same look appears on foot in City Drive, in the Bazaar and in social rooms. Guests without a selection get a default model. The game loads models as needed and falls back to simple shapes if an asset fails. See [character credits](assets/LICENSES.md).
+Open **Choose avatar** to preview 12 looks. Drag to rotate, switch between Face, Full body and Walk, then select **Use this avatar**. Your choice stays on this device until you reset progress. The same look appears everywhere in the city, including shared rooms. Guests without a selection get a default model. The game loads models as needed and falls back to simple shapes if an asset fails. See [character credits](assets/LICENSES.md).
 
-## World Plaza
+## The city
 
-Choose **Join World Plaza** to meet other guests on this server without an invite. Select the same numbered plaza and landmark to see each other. The prototype offers 20 plaza choices with 12 slots apiece. These are configuration limits, not measured capacity. The current preview is local. The trusted network instructions below also apply to plazas. Private Sky Café links still have four places.
-
-Use Hide to stop seeing a guest and exchanging gifts with them for this visit. This hides a temporary slot in both directions. It is not an account ban. Names are assigned automatically. There is no public chat or voice. Public hosting, moderation, durable identity and load testing remain open. Single-player pedestrians do not appear in guest counts.
-
-## Sky Café
-
-Choose **Meet at Sky Café** and open **Invite friends**. Paste the private link into a second browser to try a two-person visit. Anyone with the link can join up to a total of four guests. Keep links private. The default loopback server only works on this machine.
-
-For a private test on authorized devices on the same trusted Wi-Fi, build with `npm run build`, then run `npm run preview -- --host <your-private-LAN-IP>` using the host computer's private address. Open the printed network URL on the host before copying an invite. Avoid public networks or port forwarding. Stop the preview with Ctrl+C. This is an HTTP prototype and has no public deployment.
-
-Use WASD, arrows or screen buttons to walk. Drag the view to look around. Choose **Sit for chai** with a friend, wave, send a free virtual gift or plant a flower. Travel separately or use Join to meet again. Postcards download to your device. All views are stylized interpretations. The three optional missions have no deadlines, rankings, streaks or rewards. No voice, location sharing, chat, payments or stranger matching.
-
-The Vite plugin runs the local room service in development and preview. Static hosting alone cannot run it. The room service keeps guest and garden data in memory. Leaving clears the guest slot, inactivity expires it after about 20 seconds, and an empty room resets. Reopening a link can create a fresh session. Before public use, review transport security, abuse controls, moderation, capacity and privacy.
-
-## City Drive
-
-Choose **Drive the city** for the experimental single-player mode. The fictional city combines four themed districts. Start in the red coupe and follow the mint circles. The blue car is across the starting line and the gold car is on the eastern road.
+Choose **Enter the world**. You start in the red coupe. Your last position stays on this device until you select Reset progress. Follow the mint circles for the circuit, or ignore them and explore. The blue car is parked by the left kerb just ahead and the gold car is on the eastern road.
 
 | Input | Action |
 | --- | --- |
-| P or Phone | Pause and open Routes, Garage, Camera, Home, World Plaza or Pairs |
-| WASD or arrows, Space | Drive or walk, brake |
-| Mouse drag, F | Look around, enter or leave a car |
-| M, R | Switch between the six-gate circuit and five-stop courier run, restart |
-| 1–4, 5 | Jump to a showroom or home on foot before moving or after restarting |
-| E | Inspect the nearby unofficial brand concept |
+| WASD or arrows | Drive or walk |
+| Space, Shift | Brake, run |
+| Mouse drag | Look around |
+| F | Enter or leave a car |
+| E | Browse the Bazaar, meet people in a square or inspect a showroom |
 | H, U | Enter or leave the home, switch between lounge and bedroom |
+| P or Phone | Pause and open Routes, Garage, Camera, Home, World Plaza or Pairs |
+| M, R | Switch between the six-gate circuit and five-stop courier run, restart |
+| 1–4, 5, 6, 7, 8 | Before a run, jump to a showroom, home, the Bazaar, the Jaipur square or the fort |
 
-The courier route visits the four numbered stores in order and finishes at H. Approach each marker to register a visit. Number shortcuts are disabled during a run. The phone's Home shortcut resets the route. Entering World Plaza ends the solo drive. City runs, paint and personal bests last until you leave the scene. The phone camera saves the rendered game view locally. Pairs is an untimed matching game. Brand names identify independent concept displays only. No brand participation or sales are implied.
+On the map, B is the Bazaar, H is home and the cups are café squares. Traffic keeps right, slows for corners and waits behind anything in its lane. Pedestrians stop for a nearby car. City runs, paint and personal bests last until you leave the world. Brand names identify independent concept displays only. No brand participation or sales are implied.
 
-Select **Play as guest · Bazaar** for the separate shopping demo. Hold W toward the central teal awning. Walk through the opening or select Enter shop near it. Exit returns home where you can reset the Bazaar position and graphics preferences. The catalog works without 3D. The bag lasts for this page session. All listings and checkout actions are fictional.
+**Open country** starts where the streets end. Four highways lead past villages to the hills, about 840 metres from edge to edge. A sandstone fort stands on a rise to the north-west. Cars follow the slope and lose speed off the road. The minimap zooms out once you leave town.
+
+**Rose Bazaar** is in the Jaipur district. Walk to the green awning and choose Enter shop. The catalog also works without 3D. The bag lasts for this page session. All listings and checkout actions are fictional.
+
+## Meeting people
+
+Each district has a café square with its landmark behind it: Hawa Mahal in Jaipur, India Gate in Delhi, Burj Khalifa in Dubai and Empire State in New York. Walk into one and press E.
+
+- **Join World Plaza** meets other guests on this server. There are 20 numbered plazas with 12 slots each. These are configuration limits, not measured capacity.
+- **Private table**, or **Meet friends** on the home page, opens a room for up to four. Choose **Invite friends** and share the link. Anyone with the link can join, so keep it private.
+
+Guests in the same room and square see each other. You are not visible to others while driving or walking elsewhere in the city. Travel moves you between squares. Sit for chai, wave, send a free virtual gift, plant a flower or save a postcard. The missions have no deadlines, rankings, streaks or rewards. Hide stops a guest from seeing or gifting you for this visit. It is not an account ban. There is no chat, voice, location sharing or payment.
+
+The default loopback server only works on this machine. For a private test on authorized devices on the same trusted Wi-Fi, build with `npm run build`, then run `npm run preview -- --host <your-private-LAN-IP>`. Open the printed network URL on the host before copying an invite. Avoid public networks or port forwarding. Stop the preview with Ctrl+C.
+
+The Vite plugin runs the room service in development and preview. Static hosting alone cannot run it. Guest and garden data stay in memory. Inactivity expires a slot after about 20 seconds and an empty room resets. Before public use, review transport security, abuse controls, moderation, capacity and privacy.
+
+## Graphics and sound
+
+The sky, walls, roads, ground, bark, leaves and grass use CC0 photo scans from Poly Haven, stored in apps/web/public/scans. [realism.ts](apps/web/realism.ts) handles materials, light and foliage, and [country.ts](apps/web/country.ts) builds the terrain. Rendering resolution drops automatically if the frame rate stays below 38 FPS. **Low graphics** on the home page turns off shadows, lens effects and ground cover, thins the woods and halves the traffic. The camera follows the system's reduced motion setting. Engine, footsteps and ambience are synthesised in the browser. Use **Sound on** in the header to mute them.
 
 Run `npm run check` for TypeScript, lint, unit tests and a static build in apps/web/dist. Run `npm run smoke` after building with Microsoft Edge installed. The browser test starts and closes its own preview server.
 
 The client lives in apps/web. Shared catalog, movement and guest contracts live in packages/contracts. The experimental room server is in apps/game-server. See [agent tasks](AGENTS.md), [art inventory](assets/LICENSES.md) and [performance checks](docs/benchmark.md).
 
-Open work includes hardware testing, accessibility review, reduced camera motion options and hosting. This version is silent. The guest avatar is procedural and the product illustrations are stylized previews.
+Open work includes testing on the founder devices, accessibility review, touch driving controls and hosting. Product illustrations are stylized previews.

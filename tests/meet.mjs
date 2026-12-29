@@ -20,10 +20,10 @@ try {
 	const click = (p, name) =>
 		p.getByRole("button", { name, exact: true }).click();
 	await a.goto(server.resolvedUrls.local[0]);
-	await click(a, "Meet at Sky Café");
+	await click(a, "Meet friends");
 	await click(a, "Invite friends");
 	await b.goto(await a.getByLabel("Invite link").inputValue());
-	await click(a,"Invite friends");
+	await click(a, "Invite friends");
 	await click(b, "Sit for chai");
 	await click(a, "Sit for chai");
 	await b.getByText(/✓ Chai together/).waitFor();
@@ -44,8 +44,15 @@ try {
 	await b.locator(".caption").filter({ hasText: "Empire State" }).waitFor();
 	await click(a, "Save postcard");
 	await a.getByText(/✓ Postcard pair/).waitFor();
+	await click(a, "Back to the city");
+	await a.getByText("Phone · P").waitFor();
+	await b.getByText(/1 OF 4/).waitFor();
+	await a.keyboard.press("e");
+	await click(a, "Join World Plaza");
+	await a.getByText(/1 OF 12/).waitFor();
+	await a.locator(".caption").filter({ hasText: "Empire State" }).waitFor();
 	await click(b, "Exit");
-	await a.getByText(/1 OF 4/).waitFor();
+	await b.getByText(/Enter the world/).waitFor();
 	console.log(
 		"Two guests, shared chai, gifting, garden, travel, postcards and exit passed",
 	);

@@ -1,3 +1,4 @@
+import { type Photo, texture } from "./photo";
 import * as B from "babylonjs";
 import "babylonjs-loaders";
 import { outfits } from "../../packages/contracts/avatars.ts";
@@ -9,11 +10,11 @@ function atlas() {
 			const img = new Image();
 			img.onload = () => resolve(img);
 			img.onerror = reject;
-			img.src = "/people/portraits.png";
+			img.src = "/people/portraits.webp";
 		});
 	return faces;
 }
-async function source(scene: B.Scene, id: number) {
+async function source(scene: B.Scene, id: number, photo?: Photo) {
 	const pack = await B.LoadAssetContainerAsync(
 		`/people/${outfits[id]}.glb`,
 		scene,
@@ -23,7 +24,8 @@ async function source(scene: B.Scene, id: number) {
 	const face = pack.materials.find((m) => m.name.startsWith("Face_"));
 	if (face instanceof B.PBRMaterial && skin instanceof B.PBRMaterial) {
 		try {
-			const image = await atlas();
+			const custom = photo && texture(photo);
+			const image = custom ?? (await atlas());
 			if (scene.isDisposed) return pack;
 			const tex = new B.DynamicTexture(
 				"face",
@@ -33,9 +35,9 @@ async function source(scene: B.Scene, id: number) {
 				B.Texture.TRILINEAR_SAMPLINGMODE,
 			);
 			const ctx = tex.getContext() as CanvasRenderingContext2D;
-			const tile = image.width / 3;
-			const x = (id % 3) * tile,
-				y = (Math.floor(id / 3) * image.height) / 4;
+			const tile = custom ? image.width : image.width / 3;
+			const x = custom ? 0 : (id % 3) * tile,
+				y = custom ? 0 : (Math.floor(id / 3) * image.height) / 4;
 			// Sample a cheek so the ears, neck and face share the same complexion.
 			ctx.drawImage(
 				image,
@@ -66,7 +68,7 @@ async function source(scene: B.Scene, id: number) {
 			ctx.drawImage(image, x + 2, y + tile - 4, tile - 4, 2, -1, 1, 2, 0.36);
 			ctx.drawImage(image, x + 2, y + 2, 2, tile - 4, -1.36, -1, 0.36, 2);
 			ctx.drawImage(image, x + tile - 4, y + 2, 2, tile - 4, 1, -1, 0.36, 2);
-			ctx.scale(1.32, 1.34);
+			ctx.scale(custom ? 1.08 : 1.32, custom ? 1.12 : 1.34);
 			const fade = ctx.createRadialGradient(0, 0, 0.6, 0, 0, 1);
 			fade.addColorStop(0, `${tone}00`);
 			fade.addColorStop(1, tone);
@@ -125,28 +127,42 @@ async function source(scene: B.Scene, id: number) {
 				mesh.setVerticesData("normal", normals);
 			}
 		} catch {
+			if (photo) throw Error("Photo preview unavailable");
 			console.warn("Using the original face material");
 		}
 	}
 	return pack;
 }
-export async function rig(scene: B.Scene, parent: B.TransformNode, id: number) {
+export async function rig(
+	scene: B.Scene,
+	parent: B.TransformNode,
+	id: number,
+	photo?: Photo,
+) {
 	let pool = pools.get(scene);
 	if (!pool) {
 		pool = new Map();
 		pools.set(scene, pool);
 	}
-	let task = pool.get(id);
+	const cacheId = photo ? 100 + id : id;
+	let task = pool.get(cacheId);
 	if (!task) {
-		task = source(scene, id);
-		pool.set(id, task);
+		task = source(scene, id, photo);
+		pool.set(cacheId, task);
 	}
 	const pack = await task;
 	if (scene.isDisposed || parent.isDisposed()) return;
 	const instance = pack.instantiateModelsToScene((n) => n, false, {
 		doNotInstantiate: true,
 	});
-	for (const root of instance.rootNodes) root.parent = parent;
+	for (const root of instance.rootNodes) {
+		root.parent = parent;
+		for (const mesh of root.getChildMeshes()) mesh.receiveShadows = true;
+	}
+	for (const clip of instance.animationGroups) {
+		clip.enableBlending = true;
+		clip.blendingSpeed = 0.09;
+	}
 	const nodes = new Map(
 		instance.rootNodes
 			.flatMap((n) => n.getDescendants())
@@ -155,7 +171,13 @@ export async function rig(scene: B.Scene, parent: B.TransformNode, id: number) {
 	let seated = false,
 		wave = false,
 		active = "";
-	function play(walk: boolean, sit = false, hello = false, run = false) {
+	function play(
+		walk: boolean,
+		sit = false,
+		hello = false,
+		run = false,
+		pace = 1,
+	) {
 		if (seated && !sit) {
 			bend("LowerLeg_L", 0);
 			bend("LowerLeg_R", 0);
@@ -163,6 +185,8 @@ export async function rig(scene: B.Scene, parent: B.TransformNode, id: number) {
 		seated = sit;
 		wave = hello;
 		const name = walk && !sit ? (run ? "Run" : "Walk") : "Idle";
+		for (const clip of instance.animationGroups)
+			clip.speedRatio = name === "Idle" ? 1 : pace;
 		if (active === name) return;
 		active = name;
 		for (const clip of instance.animationGroups) {
@@ -196,6 +220,12 @@ export async function rig(scene: B.Scene, parent: B.TransformNode, id: number) {
 	});
 	return {
 		play,
+		/** Stops animation work while the actor is out of sight. */
+		rest() {
+			if (!active) return;
+			active = "";
+			for (const clip of instance.animationGroups) clip.stop();
+		},
 		dispose: () => {
 			scene.onAfterAnimationsObservable.remove(obs);
 			instance.dispose();

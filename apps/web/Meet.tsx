@@ -1,5 +1,6 @@
 import { look } from "./look";
-import { useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
+import type { World } from "./Drive";
 import {
 	names,
 	gifts,
@@ -12,15 +13,18 @@ const uuid = () =>
 		n.toString(16).padStart(2, "0"),
 	).join("");
 export function Meet({
-	low,
+	world,
+	canvas,
 	plaza = 0,
 	change,
+	leave: close,
 }: {
-	low: boolean;
+	world: RefObject<World | null>;
+	canvas: RefObject<HTMLCanvasElement | null>;
+	leave: () => void;
 	plaza?: number;
 	change?: (id: number) => void;
 }) {
-	const canvas = useRef<HTMLCanvasElement>(null);
 	const queue = useRef<Action[]>([]);
 	const [tea, shared] = useState(false),
 		[photos, snap] = useState<number[]>([]);
@@ -28,9 +32,7 @@ export function Meet({
 	const [view, set] = useState<View>(),
 		[status, msg] = useState("Connecting…"),
 		[invite, link] = useState(false),
-		[item, choose] = useState(0),
-		[rendered, ready] = useState(false),
-		[failed, fail] = useState(false);
+		[item, choose] = useState(0);
 	const [code] = useState(() =>
 		plaza
 			? `plaza-${plaza}`
@@ -39,25 +41,17 @@ export function Meet({
 				: uuid(),
 	);
 	const url = `${location.origin + location.pathname}#${code}`;
+	// biome-ignore lint/correctness/useExhaustiveDependencies: world is a stable ref read at call time
 	useEffect(() => {
 		let live = true,
-			scene: ReturnType<typeof import("./terrace").terrace> | undefined,
 			timer = 0,
 			latest: View | undefined;
 		const token = uuid(),
 			keys = held.current;
 		history.replaceState(null, "", `#${code}`);
-		import("./terrace")
-			.then(({ terrace }) => {
-				if (live && canvas.current) {
-					scene = terrace(canvas.current, low, !!plaza);
-					if (latest) scene.update(latest);
-					ready(true);
-				}
-			})
-			.catch(() => {
-				if (live) fail(true);
-			});
+		// Arrive at the square this guest was already standing in.
+		const start = world.current?.square() ?? 0;
+		if (start) queue.current.push({ type: "visit", to: start });
 		const send = (action?: Action, dx = 0, dz = 0) =>
 			fetch("/api/room", {
 				method: "POST",
@@ -97,7 +91,7 @@ export function Meet({
 						)
 					)
 						shared(true);
-					scene?.update(data);
+					world.current?.visit(data);
 					set(data);
 				}
 			} catch {
@@ -133,14 +127,14 @@ export function Meet({
 			live = false;
 			clearTimeout(timer);
 			leave();
-			scene?.dispose();
+			world.current?.visit();
 			window.removeEventListener("keydown", down);
 			window.removeEventListener("keyup", up);
 			window.removeEventListener("blur", blur);
 			window.removeEventListener("pagehide", leave);
 			history.replaceState(null, "", location.pathname);
 		};
-	}, [low, code, plaza]);
+	}, [code, plaza]);
 	const me = view?.people.find((p) => p.id === view.me);
 	function act(type: Action["type"], to?: number) {
 		if (queue.current.length < 3) queue.current.push({ type, to, item });
@@ -156,12 +150,6 @@ export function Meet({
 	return (
 		<div className="meet">
 			<div className="window">
-				<canvas ref={canvas} aria-label="Café terrace" />
-				{failed ? (
-					<aside>3D unavailable · You can still meet friends here.</aside>
-				) : !rendered ? (
-					<aside>Opening the terrace…</aside>
-				) : null}
 				{me && (
 					<div className="caption">
 						{places[me.place]}
@@ -191,6 +179,9 @@ export function Meet({
 					{view?.people.length ?? 0} OF {plaza ? names.length : 4}
 				</small>
 				<h2>{plaza ? "World Plaza" : "Sky Café"}</h2>
+				<button type="button" onClick={close}>
+					Back to the city
+				</button>
 				{plaza > 0 && (
 					<>
 						<label>
@@ -288,7 +279,7 @@ export function Meet({
 									? "Planted ✓"
 									: "Plant a flower"}
 							</button>
-							<button type="button" disabled={!rendered} onClick={photo}>
+							<button type="button" onClick={photo}>
 								Save postcard
 							</button>
 						</div>

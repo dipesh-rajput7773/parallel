@@ -1,8 +1,12 @@
+import { Selfie } from "./Selfie";
+import { localPhoto, savePhoto } from "./photo";
 import { useEffect, useState, useRef } from "react";
 import { outfits } from "../../packages/contracts/avatars.ts";
 import { look, chooseLook } from "./look";
 import "./avatars.css";
 export function Avatar({ back }: { back: () => void }) {
+	const [photo, apply] = useState(localPhoto),
+		[busy, hold] = useState(false);
 	const [id, select] = useState(look() ?? 0),
 		[mode, set] = useState(0),
 		[state, status] = useState("Loading model…");
@@ -15,9 +19,14 @@ export function Avatar({ back }: { back: () => void }) {
 		import("./studio")
 			.then(({ studio }) => {
 				if (live && ref.current)
-					app.current = studio(ref.current, id, (ok) => {
-						if (live) status(ok ? "" : "3D preview unavailable");
-					});
+					app.current = studio(
+						ref.current,
+						id,
+						(ok) => {
+							if (live) status(ok ? "" : "3D preview unavailable");
+						},
+						photo,
+					);
 			})
 			.catch(() => {
 				if (live) status("3D preview unavailable");
@@ -27,7 +36,7 @@ export function Avatar({ back }: { back: () => void }) {
 			app.current?.dispose();
 			app.current = null;
 		};
-	}, [id]);
+	}, [id, photo]);
 	return (
 		<div className="studio">
 			<div className="portrait">
@@ -52,7 +61,8 @@ export function Avatar({ back }: { back: () => void }) {
 			<section>
 				<small>CHARACTER STUDIO</small>
 				<h2>Choose your look</h2>
-				<p>Drag the model to turn. Your selection is saved on this device.</p>
+				<p>Drag the model to turn. Your outfit is saved on this device.</p>
+				<Selfie photo={photo} apply={apply} busy={hold} />
 				<div className="looks">
 					{outfits.map((name, i) => (
 						<button
@@ -69,7 +79,9 @@ export function Avatar({ back }: { back: () => void }) {
 				<h3>{outfits[id].replaceAll("-", " ")}</h3>
 				<button
 					type="button"
+					disabled={busy || !!(photo && state)}
 					onClick={() => {
+						savePhoto(photo);
 						chooseLook(id);
 						back();
 					}}

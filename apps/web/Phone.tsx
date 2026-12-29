@@ -133,7 +133,9 @@ export function Phone({
 											save(canvas.current?.toDataURL("image/jpeg", 0.93) ?? "");
 									}}
 								>
-									<span aria-hidden="true">{["↗", "◆", "◉", "◎", "⌂", "♣"][i]}</span>
+									<span aria-hidden="true">
+										{["↗", "◆", "◉", "◎", "⌂", "♣"][i]}
+									</span>
 									{name}
 								</button>
 							),
@@ -166,10 +168,16 @@ export function Phone({
 				{app === "World Plaza" && (
 					<>
 						<p>
-							Leave this solo drive to meet players on this server. Your current
-							run will end.
+							Walk into the nearest café square and meet players on this server.
+							Your current run will end.
 						</p>
-						<button type="button" onClick={meet}>
+						<button
+							type="button"
+							onClick={() => {
+								modal.current?.close();
+								meet();
+							}}
+						>
 							Join public plaza
 						</button>
 					</>
