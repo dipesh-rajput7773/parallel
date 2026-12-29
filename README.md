@@ -1,4 +1,4 @@
-# Parallel World · City Drive and Rose Bazaar
+# Parallel World · Sky Café, City Drive and Rose Bazaar
 
 Local desktop prototype based on [PRD v0.1](Parallel_World_PRD_v0.1.md). Use Node 24 and npm from the repository root.
 
@@ -7,7 +7,19 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite. Choose **Drive the city** for the experimental single-player mode. The fictional city combines four themed districts. Start in the red coupe and follow the mint circles. The blue car is across the starting line and the gold car is on the eastern road.
+## Sky Café
+
+Choose **Meet at Sky Café** and open **Invite friends**. Paste the private link into a second browser to try a two-person visit. Anyone with the link can join up to a total of four guests. Keep links private. The default loopback server only works on this machine.
+
+For a private test on authorized devices on the same trusted Wi-Fi, build with `npm run build`, then run `npm run preview -- --host <your-private-LAN-IP>` using the host computer's private address. Open the printed network URL on the host before copying an invite. Avoid public networks or port forwarding. Stop the preview with Ctrl+C. This is an HTTP prototype and has no public deployment.
+
+Use WASD, arrows or screen buttons to walk. Drag the view to look around. Choose **Sit for chai** with a friend, wave, send a free virtual gift or plant a flower. Travel separately or use Join to meet again. Postcards download to your device. All views are stylized interpretations. The three optional missions have no deadlines, rankings, streaks or rewards. No voice, location sharing, chat, payments or stranger matching.
+
+The Vite plugin runs the local room service in development and preview. Static hosting alone cannot run it. The room service keeps guest and garden data in memory. Leaving clears the guest slot, inactivity expires it after about 20 seconds, and an empty room resets. Reopening a link can create a fresh session. Before public use, review transport security, abuse controls, moderation, capacity and privacy.
+
+## City Drive
+
+Choose **Drive the city** for the experimental single-player mode. The fictional city combines four themed districts. Start in the red coupe and follow the mint circles. The blue car is across the starting line and the gold car is on the eastern road.
 
 | Input | Action |
 | --- | --- |
@@ -24,6 +36,6 @@ Select **Play as guest · Bazaar** for the separate shopping demo. Hold W toward
 
 Run `npm run check` for TypeScript, lint, unit tests and a static build in apps/web/dist. Run `npm run smoke` after building with Microsoft Edge installed. The browser test starts and closes its own preview server.
 
-The client lives in apps/web. Shared catalog and movement rules live in packages/contracts. A server is deferred until P1. See [agent tasks](AGENTS.md), [art inventory](assets/LICENSES.md) and [performance checks](docs/benchmark.md).
+The client lives in apps/web. Shared catalog, movement and guest contracts live in packages/contracts. The experimental room server is in apps/game-server. See [agent tasks](AGENTS.md), [art inventory](assets/LICENSES.md) and [performance checks](docs/benchmark.md).
 
 Open work includes hardware testing, accessibility review, reduced camera motion options and hosting. This version is silent. The guest avatar is procedural and the product illustrations are stylized previews.

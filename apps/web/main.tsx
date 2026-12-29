@@ -4,6 +4,8 @@ import { products, money, total } from "../../packages/contracts/shop.ts";
 import { safe } from "../../packages/contracts/world.ts";
 import "./style.css";
 import { Drive } from "./Drive";
+import { Meet } from "./Meet";
+import "./meet.css";
 const key = "rose-v1";
 const initial = { x: 0, z: -4, low: false };
 const guest = { ...initial };
@@ -55,7 +57,9 @@ function Game({ shop }: { shop: () => void }) {
 	);
 }
 function App() {
-	const [page, go] = useState("home"),
+	const [page, go] = useState(
+			/^#[a-f0-9-]{36}$/.test(location.hash) ? "meet" : "home",
+		),
 		[q, update] = useState([0, 0, 0]),
 		[low, quality] = useState(guest.low);
 	const [playing, play] = useState(false);
@@ -75,8 +79,11 @@ function App() {
 			<header>
 				<strong>✳ Parallel World</strong>
 				<nav>
-					{page !== "shop" && button("Catalog", () => go("shop"))}
-					{button(`Bag (${q.reduce((a, b) => a + b, 0)})`, () => go("bag"))}
+					{page !== "meet" &&
+						page !== "shop" &&
+						button("Catalog", () => go("shop"))}
+					{page !== "meet" &&
+						button(`Bag (${q.reduce((a, b) => a + b, 0)})`, () => go("bag"))}
 					{page !== "home" &&
 						button("Exit", () => {
 							play(false);
@@ -97,6 +104,11 @@ function App() {
 							Race through four districts, run a studio delivery or park up and
 							explore on foot. Find your home at H on the map.
 						</p>
+						<p>
+							Meet up to three friends at Sky Café. Share chai, plant flowers
+							and travel together.
+						</p>
+						{button("Meet at Sky Café", () => go("meet"))}{" "}
 						{button("Drive the city  →", () => go("city"))}{" "}
 						{button("Play as guest · Bazaar", () => {
 							play(true);
@@ -128,6 +140,7 @@ function App() {
 				</main>
 			)}
 			{page === "game" && <Game shop={() => go("shop")} />}
+			{page === "meet" && <Meet low={low} />}
 			{page === "city" && <Drive low={low} />}
 			{["shop", "bag", "done"].includes(page) && (
 				<main>

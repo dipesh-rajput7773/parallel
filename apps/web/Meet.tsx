@@ -1,0 +1,292 @@
+import { useEffect, useRef, useState } from "react";
+import {
+	names,
+	gifts,
+	places,
+	type Action,
+	type View,
+} from "../../packages/contracts/meet.ts";
+const uuid = () =>
+	Array.from(crypto.getRandomValues(new Uint8Array(18)), (n) =>
+		n.toString(16).padStart(2, "0"),
+	).join("");
+export function Meet({ low }: { low: boolean }) {
+	const canvas = useRef<HTMLCanvasElement>(null);
+	const queue = useRef<Action[]>([]);
+	const [tea, shared] = useState(false),
+		[photos, snap] = useState<number[]>([]);
+	const held = useRef(new Set<string>());
+	const [view, set] = useState<View>(),
+		[status, msg] = useState("Connecting…"),
+		[invite, link] = useState(false),
+		[item, choose] = useState(0),
+		[rendered, ready] = useState(false),
+		[failed, fail] = useState(false);
+	const [code] = useState(() => location.hash.slice(1) || uuid());
+	const url = `${location.origin + location.pathname}#${code}`;
+	useEffect(() => {
+		let live = true,
+			scene: ReturnType<typeof import("./terrace").terrace> | undefined,
+			timer = 0,
+			latest: View | undefined;
+		const token = uuid(),
+			keys = held.current;
+		history.replaceState(null, "", `#${code}`);
+		import("./terrace")
+			.then(({ terrace }) => {
+				if (live && canvas.current) {
+					scene = terrace(canvas.current, low);
+					if (latest) scene.update(latest);
+					ready(true);
+				}
+			})
+			.catch(() => {
+				if (live) fail(true);
+			});
+		const send = (action?: Action, dx = 0, dz = 0) =>
+			fetch("/api/room", {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({ code, token, action, dx, dz }),
+				keepalive: action?.type === "leave",
+				signal: AbortSignal.timeout(5000),
+			});
+		const axis = (a: string, b: string) => Number(keys.has(a) || keys.has(b));
+		async function poll() {
+			const action = queue.current[0];
+			try {
+				const res = await send(
+					action,
+					axis("d", "arrowright") - axis("a", "arrowleft"),
+					axis("w", "arrowup") - axis("s", "arrowdown"),
+				);
+				const data = await res.json();
+				if (!live) return;
+				if (data.error) {
+					msg(data.error);
+					return;
+				}
+				if (!data.retry) {
+					if (!data.people) throw Error();
+					if (action) queue.current.shift();
+					if (!latest || data.note || action) msg(data.note || "");
+					latest = data;
+					const self = data.people.find(
+						(p: View["people"][number]) => p.id === data.me,
+					);
+					if (
+						self?.sitting &&
+						data.people.some(
+							(p: View["people"][number]) =>
+								p.id !== self.id && p.place === self.place && p.sitting,
+						)
+					)
+						shared(true);
+					scene?.update(data);
+					set(data);
+				}
+			} catch {
+				if (live) {
+					queue.current.length=0;
+					keys.clear();
+					msg("Connection lost · reconnecting");
+					latest = undefined;
+				}
+			}
+			if (live) timer = window.setTimeout(poll, latest ? 120 : 2000);
+		}
+		const down = (e: KeyboardEvent) => {
+			if (
+				!(
+					e.target instanceof HTMLSelectElement ||
+					e.target instanceof HTMLInputElement
+				)
+			)
+				keys.add(e.key.toLowerCase());
+		};
+		const up = (e: KeyboardEvent) => keys.delete(e.key.toLowerCase());
+		const blur = () => keys.clear();
+		const leave = () => {
+			send({ type: "leave" }).catch(() => {});
+		};
+		window.addEventListener("keydown", down);
+		window.addEventListener("keyup", up);
+		window.addEventListener("blur", blur);
+		window.addEventListener("pagehide", leave);
+		poll();
+		return () => {
+			live = false;
+			clearTimeout(timer);
+			leave();
+			scene?.dispose();
+			window.removeEventListener("keydown", down);
+			window.removeEventListener("keyup", up);
+			window.removeEventListener("blur", blur);
+			window.removeEventListener("pagehide", leave);
+			history.replaceState(null, "", location.pathname);
+		};
+	}, [low, code]);
+	const me = view?.people.find((p) => p.id === view.me);
+	function act(type: Action["type"], to?: number) {
+		if (queue.current.length < 3) queue.current.push({ type, to, item });
+	}
+	function photo() {
+		if (!canvas.current) return;
+		const a = document.createElement("a");
+		a.href = canvas.current.toDataURL("image/png");
+		a.download = "Parallel-World-Postcard.png";
+		a.click();
+		if (me && !photos.includes(me.place)) snap([...photos, me.place]);
+	}
+	return (
+		<div className="meet">
+			<div className="window">
+				<canvas ref={canvas} aria-label="Café terrace" />
+				{failed ? (
+					<aside>3D unavailable · You can still meet friends here.</aside>
+				) : !rendered ? (
+					<aside>Opening the terrace…</aside>
+				) : null}
+				{me && (
+					<div className="caption">
+						{places[me.place]}
+						<br />
+						<span>WASD to walk · Drag to look · Stylized view</span>
+					</div>
+				)}
+				<div className="pad">
+					{["w", "a", "s", "d"].map((k, i) => (
+						<button
+							key={k}
+							type="button"
+							onPointerDown={(e) => {
+								e.currentTarget.setPointerCapture(e.pointerId);
+								held.current.add(k);
+							}}
+							onLostPointerCapture={() => held.current.delete(k)}
+						>
+							{["↑", "←", "↓", "→"][i]}
+						</button>
+					))}
+				</div>
+			</div>
+			<section>
+				<small>PRIVATE ROOM　 /　 {view?.people.length ?? 0} OF 4</small>
+				<h2>Sky Café</h2>
+				<p role="status">{status}</p>
+				{me && view && (
+					<>
+						<button type="button" onClick={() => link(!invite)}>
+							Invite friends
+						</button>
+						{invite && (
+							<p>
+								Anyone with this link can enter. Localhost works on this device
+								only.
+								<input
+									aria-label="Invite link"
+									value={url}
+									readOnly
+									onFocus={(e) => e.target.select()}
+								/>
+								<button
+									type="button"
+									onClick={() =>
+										navigator.clipboard
+											?.writeText(url)
+											.then(() => msg("Link copied"))
+											.catch(() => msg("Select the link and copy it"))
+									}
+								>
+									Copy link
+								</button>
+							</p>
+						)}
+						<label>
+							Travel to
+							<select
+								value={me.place}
+								onChange={(e) => act("visit", Number(e.target.value))}
+							>
+								{places.map((p, i) => (
+									<option key={p} value={i}>
+										{p}
+									</option>
+								))}
+							</select>
+						</label>
+						<details open>
+							<summary>Optional missions · no time limit</summary>
+							<ul>
+								<li>
+									{tea ? "✓ Chai together" : "Sit with a friend for chai"}
+								</li>
+								<li>
+									{view.flowers.every((n) => n)
+										? "✓ Four gardens"
+										: "Grow a flower at each stop together or solo"}
+								</li>
+								<li>
+									{photos.length >= 2
+										? "✓ Postcard pair"
+										: "Save postcards from two cities"}
+								</li>
+							</ul>
+						</details>
+						<div className="actions">
+							<button type="button" onClick={() => act("seat")}>
+								{me.sitting ? "Stand up" : "Sit for chai"}
+							</button>
+							<button type="button" onClick={() => act("wave")}>
+								Wave
+							</button>
+							<button
+								type="button"
+								disabled={!!(view.flowers[me.place] & (1 << me.id))}
+								onClick={() => act("plant")}
+							>
+								{view.flowers[me.place] & (1 << me.id)
+									? "Planted ✓"
+									: "Plant a flower"}
+							</button>
+							<button type="button" disabled={!rendered} onClick={photo}>
+								Save postcard
+							</button>
+						</div>
+						<h3>At the café</h3>
+						{me.received && <p>Latest gift · {me.received}</p>}
+						<label>
+							Free virtual gift
+							<select
+								value={item}
+								onChange={(e) => choose(Number(e.target.value))}
+							>
+								{gifts.map((g, i) => (
+									<option key={g} value={i}>
+										{g}
+									</option>
+								))}
+							</select>
+						</label>
+						{view.people.map((p) => (
+							<div key={p.id} className="friend">
+								{names[p.id]} {p.sign} {p.sitting ? "☕" : ""}
+								{p.id === me.id ? (
+									"(you)"
+								) : p.place === me.place ? (
+									<button type="button" onClick={() => act("gift", p.id)}>
+										Give {gifts[item]}
+									</button>
+								) : (
+									<button type="button" onClick={() => act("visit", p.place)}>
+										Join in {places[p.place].split(" · ")[1]}
+									</button>
+								)}
+							</div>
+						))}
+					</>
+				)}
+			</section>
+		</div>
+	);
+}
