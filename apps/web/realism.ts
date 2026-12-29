@@ -701,8 +701,11 @@ export function nursery(scene: B.Scene) {
 					[-1.1, 4.9, 0.75, 1.15],
 					[-0.7, 4.45, -1.15, 1.05],
 					[0.85, 5.05, -0.95, 1],
-				].map(([x, y, z, r], k) => crown(52 + k, r, r * 0.72, y, x, z, 0.44)),
+				].map(([x, y, z, r], k) => crown(36 + k, r, r * 0.72, y, x, z, 0.52)),
 			]),
+		/** A tree for the distance, with a tenth of the leaves. */
+		far: () =>
+			join([trunk(4.2, 0.36, 0.2), crown(30, 1.9, 1.3, 4.95, 0, 0, 1.05)]),
 		shrub: () => join([trunk(0.5, 0.12, 0.06), crown(46, 0.5, 0.5, 0.75)]),
 		palm: () =>
 			join([
@@ -762,16 +765,32 @@ export function nursery(scene: B.Scene) {
 		return plant;
 	};
 	return Object.assign(single, {
-		/** Many plants at once, listed as [x, y, z, size] and drawn by area. */
-		grove(kind: keyof typeof makers, spots: number[][]) {
-			const areas = new Map<string, number[][]>();
+		/**
+		 * Many plants at once, listed as [x, y, z, size] and drawn by area. The
+		 * returned function keeps detail near the viewer and drops what is too far.
+		 */
+		grove(
+			kind: keyof typeof makers,
+			spots: number[][],
+			{
+				near = 90,
+				limit = 620,
+				thin,
+			}: {
+				near?: number;
+				limit?: number;
+				thin?: keyof typeof makers;
+			} = {},
+		) {
+			const size = 100,
+				areas = new Map<string, number[][]>();
 			for (const spot of spots) {
-				const key = `${Math.floor(spot[0] / 170)}/${Math.floor(spot[2] / 170)}`;
+				const key = `${Math.floor(spot[0] / size)}/${Math.floor(spot[2] / size)}`;
 				areas.set(key, [...(areas.get(key) ?? []), spot]);
 			}
-			for (const list of areas.values()) {
-				const mesh = makers[kind]();
-				mesh.setEnabled(true);
+			const detail = makers[kind](),
+				plain = thin ? makers[thin]() : undefined;
+			const drawn = [...areas].map(([key, list]) => {
 				const data = new Float32Array(list.length * 16);
 				list.forEach(([x, y, z, size], i) => {
 					B.Matrix.Compose(
@@ -780,9 +799,32 @@ export function nursery(scene: B.Scene) {
 						new B.Vector3(x, y, z),
 					).copyToArray(data, i * 16);
 				});
-				mesh.thinInstanceSetBuffer("matrix", data, 16, true);
-				mesh.thinInstanceRefreshBoundingInfo();
-			}
+				const plantAll = (source: B.Mesh, name: string) => {
+					const mesh = source.clone(name);
+					mesh.makeGeometryUnique();
+					mesh.thinInstanceSetBuffer("matrix", data, 16, true);
+					mesh.thinInstanceRefreshBoundingInfo();
+					mesh.receiveShadows = true;
+					mesh.isPickable = false;
+					return mesh;
+				};
+				const [i, j] = key.split("/").map(Number);
+				return {
+					x: (i + 0.5) * size,
+					z: (j + 0.5) * size,
+					close: plantAll(detail, kind),
+					away: plain && plantAll(plain, "no-shadow grove"),
+				};
+			});
+			return (x: number, z: number) => {
+				for (const area of drawn) {
+					const gap =
+						Math.max(Math.abs(area.x - x), Math.abs(area.z - z)) - size / 2;
+					const close = gap < near;
+					area.close.setEnabled(close || (!area.away && gap < limit));
+					area.away?.setEnabled(!close && gap < limit);
+				}
+			};
 		},
 	});
 }
@@ -835,15 +877,22 @@ void main() { dir = position; gl_Position = worldViewProjection * vec4(position,
 B.Effect.ShadersStore.realSkyFragmentShader = `
 precision highp float;
 varying vec3 dir;
-uniform vec3 horizon, ground;
+uniform vec3 horizon, ground, toSun, sunColor;
 uniform sampler2D photo;
 uniform float spin, direct;
 void main() {
 	vec3 d = normalize(dir);
 	float up = asin(clamp(d.y, 0., 1.)) / 1.5707963;
-	vec3 c = pow(texture2D(photo, vec2(fract(atan(d.x, d.z) / 6.2831853 + spin), up)).rgb, vec3(2.2));
+	float u = fract(atan(d.x, d.z) / 6.2831853 + spin);
+	vec3 c = pow(texture2D(photo, vec2(u, up)).rgb, vec3(2.2));
+	// The photograph has its own sun; cover it so the moving one is alone.
+	float gap = length(vec2((u - .5918) * 236., (up - .543) * 90.));
+	vec3 other = pow(texture2D(photo, vec2(fract(u + .27), up)).rgb, vec3(2.2));
+	c = mix(c, other, 1. - smoothstep(12., 30., gap));
 	c = c * 1.15 + 2.2 * pow(c, vec3(5.));
 	c = mix(horizon, c, smoothstep(0., .11, d.y));
+	float s = max(0., dot(d, toSun));
+	c += sunColor * (pow(s, 9000.) * 60. + pow(s, 700.) * 1.1 + pow(s, 60.) * .28 + pow(s, 7.) * .1);
 	c = mix(ground, c, smoothstep(-.09, 0., d.y));
 	if (direct > .5) c = pow(clamp((c * (2.51 * c + .03)) / (c * (2.43 * c + .59) + .14), 0., 1.), vec3(1. / 2.2));
 	gl_FragColor = vec4(c, 1.);
@@ -918,7 +967,7 @@ export function atmosphere(
 	camera: B.Camera,
 	low: boolean,
 	palette: Palette,
-	{ reach = 75, fog = 0.0015 } = {},
+	{ reach = 75, fog = 0.0008 } = {},
 ) {
 	const engine = scene.getEngine();
 	scene.skipPointerMovePicking = true;
@@ -933,7 +982,15 @@ export function atmosphere(
 	dome.applyFog = false;
 	const air = new B.ShaderMaterial("sky", scene, "realSky", {
 		attributes: ["position"],
-		uniforms: ["worldViewProjection", "horizon", "ground", "spin", "direct"],
+		uniforms: [
+			"worldViewProjection",
+			"horizon",
+			"ground",
+			"toSun",
+			"sunColor",
+			"spin",
+			"direct",
+		],
 		samplers: ["photo"],
 		needAlphaBlending: true,
 	});
@@ -1088,10 +1145,32 @@ export function atmosphere(
 		);
 	}
 	set(palette);
+	const early = B.Color3.FromHexString("#ffb267").toLinearSpace(),
+		noon = B.Color3.FromHexString("#fff0da").toLinearSpace(),
+		haze = scene.fogColor.clone(),
+		dusk = B.Color3.FromHexString("#cdbfae");
+	/** Places the sun. Share runs from 0, just after sunrise, to 1 at midday. */
+	function daytime(share: number) {
+		const up = 0.2 + 0.6 * share,
+			round = 1.12 + 0.75 * share;
+		const to = new B.Vector3(
+			Math.cos(up) * Math.sin(round),
+			Math.sin(up),
+			Math.cos(up) * Math.cos(round),
+		);
+		const warm = B.Color3.Lerp(early, noon, Math.min(1, 0.15 + share * 1.3));
+		air.setVector3("toSun", to);
+		air.setColor3("sunColor", warm);
+		sun.direction = to.scale(-1);
+		sun.diffuse = warm;
+		sun.intensity = 5 + 1.4 * share;
+		scene.fogColor = B.Color3.Lerp(dusk, haze, Math.min(1, 0.25 + share));
+	}
+	daytime(0.22);
 	scene.onDisposeObservable.addOnce(() =>
 		scene.onBeforeRenderObservable.remove(tick),
 	);
-	return { set, rich, sun };
+	return { set, rich, sun, daytime };
 }
 
 /** Text or artwork on a lit panel. */

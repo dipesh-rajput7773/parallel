@@ -8,6 +8,8 @@ import "./style.css";
 import { Drive, type Room } from "./Drive";
 import type { Spot } from "./city";
 import { audible, setAudible } from "./sound";
+import { forget } from "./memory";
+import { fleet } from "../../packages/contracts/tuning.ts";
 import "./meet.css";
 const key = "world-v2";
 const guest: { low: boolean; spot?: Spot } = { low: false };
@@ -16,7 +18,13 @@ try {
 	guest.low = g?.low === true;
 	const s = g?.spot;
 	if (s && [s.x, s.z, s.yaw].every(Number.isFinite))
-		guest.spot = { x: s.x, z: s.z, yaw: s.yaw, driving: s.driving === true };
+		guest.spot = {
+			x: s.x,
+			z: s.z,
+			yaw: s.yaw,
+			driving: s.driving === true,
+			car: s.car in fleet ? Number(s.car) : 0,
+		};
 } catch {}
 function save() {
 	try {
@@ -114,6 +122,7 @@ function App() {
 								guest.spot = undefined;
 								chooseLook();
 								savePhoto();
+								forget();
 								quality(false);
 								try {
 									localStorage.removeItem(key);

@@ -1,5 +1,24 @@
 import { look } from "./look";
-import { human, coupe } from "./models";
+import { human } from "./models";
+import { vehicle } from "./vehicles";
+import { wildlife } from "./wildlife";
+import { clutter } from "./clutter";
+import { fitted, fittings, happened } from "./memory";
+import {
+	atBay,
+	fleet,
+	type Mods,
+	performance as rating,
+	type Shape,
+} from "../../packages/contracts/tuning.ts";
+import { residents } from "../../packages/contracts/people.ts";
+import {
+	balance,
+	grounded,
+	jump,
+	knock,
+	upright,
+} from "../../packages/contracts/physics.ts";
 import * as B from "babylonjs";
 import {
 	atmosphere,
@@ -16,7 +35,13 @@ import {
 import { soundscape } from "./sound";
 import { market } from "./bazaar";
 import { countryside } from "./country";
-import { altitude, fort, reach } from "../../packages/contracts/land.ts";
+import {
+	altitude,
+	bay,
+	fort,
+	offRoad,
+	reach,
+} from "../../packages/contracts/land.ts";
 import { cafe, company, landmark } from "./terrace";
 import type { View } from "../../packages/contracts/meet.ts";
 import {
@@ -46,6 +71,7 @@ import {
 	walkable,
 	type Pose,
 } from "../../packages/contracts/city.ts";
+export type Door = "" | "shop" | "cafe" | "garage" | "talk";
 export type Hud = {
 	place: string;
 	action: string;
@@ -56,16 +82,21 @@ export type Hud = {
 	target: number[];
 	angle: number;
 	inside: number;
-	door: "" | "shop" | "cafe";
+	door: Door;
 	car: number;
+	/** Resident within speaking distance, or -1. */
+	person: number;
+	/** Nitro left from 0 to 1, or -1 when none is fitted. */
+	nitro: number;
+	boosting: boolean;
 };
-export type Spot = Pose & { driving: boolean };
+export type Spot = Pose & { driving: boolean; car?: number };
 export function city(
 	canvas: HTMLCanvasElement,
 	low: boolean,
 	show: (h: Hud) => void,
 	open: (i: number) => void,
-	enter: (door: "shop" | "cafe") => void,
+	enter: (door: Exclude<Door, "">, index: number) => void,
 	saved?: Spot,
 	save?: (s: Spot) => void,
 ) {
@@ -75,7 +106,7 @@ export function city(
 	const camera = new B.FreeCamera("chase", new V(), scene);
 	camera.minZ = 0.25;
 	camera.fov = 0.94;
-	atmosphere(scene, camera, low, daylight);
+	const { daytime } = atmosphere(scene, camera, low, daylight);
 	const sound = soundscape("city");
 	const mat = (kind: Kind, hex: string) => material(scene, kind, hex);
 	const town = builder(scene, undefined, { cell: 40 }),
@@ -421,38 +452,60 @@ export function city(
 	town.done();
 	skyline.done();
 
-	const models = ["#c3311f", "#2f62a8", "#c08a2c"].map((c, i) =>
-		coupe(scene, c, i),
-	);
+	const models = fleet.map((c) => vehicle(scene, c.shape, c.paint));
 	const cars = models.map((m) => m.root);
-	cars[0].position.set(2.8, 0, 0);
-	cars[1].position.set(-4.9, 0, 11.5);
-	cars[2].position.set(44.7, 0, 21);
+	let ratings = fittings().map((m, i) => rating(i, m));
+	fittings().forEach((m, i) => {
+		models[i].fit(m);
+		const [a, b, heading] = fleet[i].spot;
+		settle(cars[i], a, b, heading);
+	});
+	const kindsPassing: Shape[] = [
+		"hatch",
+		"saloon",
+		"auto",
+		"suv",
+		"pickup",
+		"hatch",
+		"saloon",
+		"suv",
+	];
 	const traffic = Array.from({ length: low ? 4 : 8 }, (_, i) => ({
-		...coupe(
+		...vehicle(
 			scene,
-			["#d9d7d0", "#3a3d42", "#7f2a26", "#8d959b", "#e8e4d9", "#2b4a5e"][i % 6],
-			i + 1,
+			kindsPassing[i],
+			kindsPassing[i] === "auto"
+				? "#1f7a45"
+				: ["#d9d7d0", "#3a3d42", "#7f2a26", "#8d959b", "#e8e4d9", "#2b4a5e"][
+						i % 6
+					],
 		),
 		loop: i % loops.length,
 		travelled: lap * (i < loops.length ? 0.42 : 0.86) + i * 3,
 		speed: 0,
 		stuck: 0,
 	}));
+	const animals = wildlife(scene, low),
+		loose = clutter(scene);
 	const { root: avatar, pose } = human(scene, "#ee6831", look() ?? 0);
-	const walkers = Array.from({ length: low ? 6 : 14 }, (_, i) => {
-		// Six models at most keeps the first download within budget.
-		const outfit = [1, 10, 3, 4, 9, 6][i % (low ? 3 : 6)];
-		return {
+	const strollers = residents.filter((p) => !p.post).slice(0, low ? 8 : 16);
+	const walkers = [...strollers, ...residents.filter((p) => p.post)].map(
+		(who, i) => ({
 			...human(
 				scene,
 				["#3b687f", "#782850", "#e2ae43", "#228878"][i % 4],
-				outfit === (look() ?? 0) ? 0 : outfit,
+				who.look === (look() ?? 0) ? 0 : who.look,
 			),
-			at: [0, 0],
+			who,
+			index: residents.indexOf(who),
+			at: who.post ? [who.post[0], who.post[1]] : [0, 0],
+			/** How far a collision has moved them from their usual path. */
+			off: [0, 0],
 			clock: i * 2.7,
-		};
-	});
+			stance: upright(),
+			shaken: -99,
+		}),
+	);
 
 	const room = new B.TransformNode("loft", scene),
 		lounge = new B.TransformNode("lounge", scene),
@@ -644,18 +697,25 @@ export function city(
 		pitch = 0,
 		view = 0,
 		height = 0,
-		bumped = 0;
+		bumped = 0,
+		boost = 1,
+		boosting = false,
+		busy: "" | "garage" | "talk" = "",
+		partner = -1;
+	const me = upright();
 	const steady = calm(),
 		drift = [0, 0],
 		eye = new V();
 	let settled = false,
+		fallen = 0,
 		gathering: View | undefined,
 		place = -1,
 		kept = 0;
 	if (saved && standable(saved)) {
 		({ x, z, yaw } = saved);
 		if (saved.driving) {
-			settle(cars[0], x, z, yaw);
+			car = saved.car ?? 0;
+			settle(cars[car], x, z, yaw);
 		} else car = -1;
 	}
 	/** Rests a car on the terrain, tilted to match it. */
@@ -684,37 +744,88 @@ export function city(
 	avatar.rotation.y = yaw;
 	const away = () => canvas.offsetParent === null;
 	const keep = () => {
-		if (!inside && !gathering) save?.({ x, z, yaw, driving: car >= 0 });
+		if (!inside && !gathering)
+			save?.({ x, z, yaw, driving: car >= 0, car: Math.max(0, car) });
 	};
-	const threshold = (): Hud["door"] =>
-		car >= 0 || inside
+	/** The closest resident who could be spoken to. */
+	const listener = () => {
+		if (car >= 0 || inside) return -1;
+		let best = -1,
+			gap = 2.6;
+		walkers.forEach((w, i) => {
+			const d = distance(w.at[0], w.at[1], [x, z]);
+			if (d < gap && !w.stance.down) {
+				best = i;
+				gap = d;
+			}
+		});
+		return best;
+	};
+	const threshold = (): Door =>
+		inside
 			? ""
-			: atShop(x, z)
-				? "shop"
-				: squareAt(x, z) >= 0
-					? "cafe"
-					: "";
+			: car >= 0
+				? atBay(x, z) && Math.abs(speed) < 4
+					? "garage"
+					: ""
+				: atShop(x, z)
+					? "shop"
+					: listener() >= 0 && store() < 0
+						? "talk"
+						: squareAt(x, z) >= 0
+							? "cafe"
+							: "";
+	/** Opens whatever the guest is standing at. */
+	function knockOn(door: Door) {
+		if (!door) return;
+		if (door === "talk") {
+			partner = listener();
+			if (partner < 0) return;
+			const w = walkers[partner];
+			yaw = Math.atan2(w.at[0] - x, w.at[1] - z);
+			orbit = 0.5;
+			avatar.rotation.y = yaw;
+		}
+		if (door === "garage") {
+			speed = 0;
+			orbit = 2.5;
+		}
+		if (door === "talk" || door === "garage") busy = door;
+		enter(door, door === "talk" ? walkers[partner].index : car);
+	}
 	const keys = new Set<string>();
 	const nearest = () =>
 		cars.findIndex((c) => distance(x, z, [c.position.x, c.position.z]) < 3.6);
+	/** Walking uphill is slower, downhill a little quicker. */
+	const climb = () => {
+		if (inside) return 1;
+		const ahead = yaw + Math.atan2(drift[1], drift[0]);
+		const grade =
+			altitude(x + Math.sin(ahead), z + Math.cos(ahead)) - altitude(x, z);
+		return Math.max(0.35, Math.min(1.12, 1 - grade * 0.9));
+	};
 	const store = () => stops.findIndex((p) => distance(x, z, p) < 4);
 	function down(e: KeyboardEvent) {
 		if (document.querySelector("dialog[open]") || away() || gathering) return;
 		const k = e.key.toLowerCase();
 		keys.add(k);
 		if (e.repeat) return;
-		if (/^[1-8]$/.test(k) && !step && !elapsed) {
+		if (me.down && k !== "r") return;
+		if (k === " " && car < 0) jump(me);
+		if (/^[0-9]$/.test(k) && !step && !elapsed) {
 			[x, z] = [
 				...stops,
 				home,
 				[bazaar[0], bazaar[1] - 6],
 				[squares[0][0], squares[0][1] - 9],
 				[fort[0], fort[1] - 42],
-			][Number(k) - 1];
+				[bay[0] - 3, bay[1] - 5],
+				[-190, -14],
+			][(Number(k) + 9) % 10];
 			settled = false;
 			car = -1;
 			inside = orbit = speed = 0;
-			yaw = k === "5" ? -Math.PI / 2 : z > 0 ? 0 : Math.PI;
+			yaw = k === "5" ? -Math.PI / 2 : k === "9" ? 0.8 : z > 0 ? 0 : Math.PI;
 			avatar.rotation.y = yaw;
 		}
 		if (k === "m") {
@@ -742,6 +853,11 @@ export function city(
 				if (spot) {
 					[x, z] = spot;
 					models[car].brake(false);
+					models[car].burn(0);
+					// Stepping out of a moving car means a tumble.
+					if (Math.abs(speed) > 4)
+						knock(me, Math.sin(yaw) * speed * 0.8, Math.cos(yaw) * speed * 0.8);
+					avatar.rotation.y = yaw;
 					car = -1;
 					speed = 0;
 				}
@@ -772,15 +888,16 @@ export function city(
 			settled = false;
 		}
 		if (k === "u" && inside) inside = 3 - inside;
-		if (k === "e" && !inside) {
+		if (k === "e" && !inside && !e.ctrlKey) {
 			const door = threshold();
-			if (door) enter(door);
+			if (door) knockOn(door);
 			else if (store() >= 0) open(store());
 		}
 	}
 	const phone = (e: Event) => {
 		const value = (e as CustomEvent<string>).detail;
-		if (car >= 0 && /^#[a-f0-9]{6}$/i.test(value)) models[car].paintwork(value);
+		if (car >= 0 && /^#[a-f0-9]{6}$/i.test(value))
+			tune({ ...fittings()[car], paint: value });
 		if (value === "route") {
 			mission = 1 - mission;
 			step = elapsed = 0;
@@ -793,6 +910,14 @@ export function city(
 			step = elapsed = 0;
 		}
 	};
+	/** Fits parts to the car being driven and keeps them for next time. */
+	function tune(next: Mods) {
+		if (car < 0) return;
+		fitted(car, next);
+		models[car].fit(next);
+		ratings = ratings.map((v, i) => (i === car ? rating(i, next) : v));
+		if (ratings[car].tank) boost = 1;
+	}
 	canvas.addEventListener("phone", phone);
 	const up = (e: KeyboardEvent) => keys.delete(e.key.toLowerCase());
 	const blur = () => {
@@ -819,21 +944,23 @@ export function city(
 		prepared = true;
 	};
 	const patience = setTimeout(begin, 5000);
-	scene.whenReadyAsync().then(begin, begin);
+	Promise.all([scene.whenReadyAsync(), models[0].ready]).then(begin, begin);
 	engine.runRenderLoop(() => {
 		if (away()) {
 			sound.update({});
 			return;
 		}
 		if (!prepared) return;
-		if (document.querySelector("dialog[open]") && !gathering) return;
+		if (document.querySelector("dialog[open]:not(.live)") && !gathering) return;
 		const dt = Math.min(0.08, engine.getDeltaTime() / 1000);
 		clock += dt;
 		if (clock - kept > 3) {
 			kept = clock;
 			keep();
 		}
-		if (gathering) keys.clear();
+		if (gathering || busy) keys.clear();
+		if (Math.floor(clock) !== Math.floor(clock - dt))
+			daytime(0.5 - 0.5 * Math.cos(clock * 0.0052 + 0.98));
 		const axis = (a: string, b: string) => Number(keys.has(a) || keys.has(b));
 		const f = axis("w", "arrowup") - axis("s", "arrowdown"),
 			r = axis("d", "arrowright") - axis("a", "arrowleft");
@@ -841,24 +968,38 @@ export function city(
 			hand = keys.has(" ");
 		if (driving) {
 			const braking = f * speed < 0,
-				rough = reach(x, z) > 95 && Math.min(Math.abs(x), Math.abs(z)) > 5.5;
+				rough = reach(x, z) > 95 && offRoad(x, z) > 5.5,
+				{ top, push: power, grip, rough: loss, tank } = ratings[car];
 			const fall =
 				(altitude(x + Math.sin(yaw) * 1.4, z + Math.cos(yaw) * 1.4) -
 					altitude(x - Math.sin(yaw) * 1.4, z - Math.cos(yaw) * 1.4)) /
 				2.8;
 			if (f || Math.abs(speed) > 0.6 || Math.abs(fall) > 0.2)
 				speed -= 5.5 * fall * dt;
-			if (rough) speed *= Math.exp(-dt * 0.16);
+			if (rough) speed *= Math.exp(-dt * 0.16 * loss);
+			const wants = keys.has("shift") && f > 0 && tank > 0;
+			boosting = wants && boost > (boosting ? 0 : 0.08);
+			const sliding = hand && Math.abs(speed) > 6;
+			boost = boosting
+				? Math.max(0, boost - dt / tank)
+				: Math.min(1, boost + dt * (sliding ? 0.2 : 0.075));
 			const push = braking
 				? 17
-				: 8.5 * (1 - Math.abs(speed) / (f < 0 ? 9 : rough ? 21 : 42));
+				: 8.5 *
+					power *
+					(boosting ? 2.1 : 1) *
+					(1 -
+						Math.abs(speed) /
+							(f < 0
+								? 9
+								: top * (rough ? 1 - 0.5 * loss : 1) * (boosting ? 1.32 : 1)));
 			speed += f * push * dt;
 			speed *= Math.exp(-dt * (hand ? 2.6 : f ? 0.02 : 0.55));
 			if (!f && Math.abs(speed) < 0.12) speed = 0;
-			speed = Math.max(-8, Math.min(36, speed));
+			speed = Math.max(-8, Math.min(80, speed));
 			steer += (r - steer) * ease(dt, r ? 5 : 8);
 			// Less lock at speed keeps sideways grip near what tyres can hold.
-			const lock = 0.56 / (1 + (speed * speed) / 95),
+			const lock = 0.56 / (1 + (speed * speed) / (95 * grip)),
 				turnRate = (speed * Math.tan(steer * lock)) / 2.87;
 			yaw += turnRate * dt;
 			if (f && !steady) orbit *= Math.exp(-4 * dt);
@@ -882,14 +1023,28 @@ export function city(
 			orbit = 0;
 			speed = 0;
 			const pace =
-				(keys.has("shift") ? 5.2 : 2.5) / Math.max(1, Math.hypot(f, r));
-			drift[0] += (f * pace - drift[0]) * ease(dt, 9);
-			drift[1] += (r * pace - drift[1]) * ease(dt, 9);
+				((keys.has("shift") ? 5.2 : 2.5) / Math.max(1, Math.hypot(f, r))) *
+				climb();
+			// In the air there is nothing to push against, so momentum carries on.
+			const hold = me.down || me.lean > 0.3 ? 0 : 1,
+				share = ease(dt, grounded(me) ? 9 : 0.7);
+			drift[0] += (f * pace * hold - drift[0]) * share;
+			drift[1] += (r * pace * hold - drift[1]) * share;
+			boosting = false;
+			boost = Math.min(1, boost + dt * 0.075);
 		}
 		const forward = driving ? speed : drift[0],
 			across = driving ? 0 : drift[1];
-		const stepX = dt * (Math.sin(yaw) * forward + Math.cos(yaw) * across),
-			stepZ = dt * (Math.cos(yaw) * forward - Math.sin(yaw) * across);
+		const [thrownX, thrownZ] = balance(me, dt);
+		const wholeX =
+				dt * (Math.sin(yaw) * forward + Math.cos(yaw) * across) +
+				(driving ? 0 : thrownX),
+			wholeZ =
+				dt * (Math.cos(yaw) * forward - Math.sin(yaw) * across) +
+				(driving ? 0 : thrownZ);
+		const pieces = Math.max(1, Math.ceil(Math.hypot(wholeX, wholeZ) / 0.9)),
+			stepX = wholeX / pieces,
+			stepZ = wholeZ / pieces;
 		const bodies: Pose[] = [
 			...cars.flatMap((c, i) =>
 				i === car
@@ -902,7 +1057,7 @@ export function city(
 				yaw: t.root.rotation.y,
 			})),
 		];
-		const here = { x, z, yaw };
+		let here = { x, z, yaw };
 		const free = (a: number, b: number) => {
 			if (inside)
 				return (
@@ -923,40 +1078,87 @@ export function city(
 						!bodies.some(
 							(o) => collide(next, o) && !(collide(here, o) && parting(o)),
 						) &&
-						!walkers.some(
-							(w) =>
-								onFoot(w.at[0], w.at[1], next) &&
-								!onFoot(w.at[0], w.at[1], here),
-						)
+						!(animals.touches(a, b, 1.5) && !animals.touches(x, z, 1.5)) &&
+						// A slow car stops for people; a fast one hits them.
+						(Math.abs(speed) > 3.2 ||
+							!walkers.some(
+								(w) =>
+									onFoot(w.at[0], w.at[1], next) &&
+									!onFoot(w.at[0], w.at[1], here),
+							))
 				: walkable(a, b) &&
 						!bodies.some(
 							(o) => onFoot(a, b, o) && !(onFoot(x, z, o) && parting(o)),
 						);
 		};
-		if (free(x + stepX, z + stepZ)) {
-			x += stepX;
-			z += stepZ;
-		} else {
-			// Slide along whatever was touched instead of stopping dead.
-			const slideX = Math.abs(stepX) > 1e-4 && free(x + stepX, z),
-				slideZ = Math.abs(stepZ) > 1e-4 && free(x, z + stepZ);
-			const alongX = slideX && (!slideZ || Math.abs(stepX) > Math.abs(stepZ));
-			const kept = Math.hypot(
-					alongX ? stepX : 0,
-					!alongX && slideZ ? stepZ : 0,
-				),
-				lost = 1 - kept / (Math.hypot(stepX, stepZ) || 1);
-			if (alongX) x += stepX;
-			else if (slideZ) z += stepZ;
-			if (driving) {
-				const force = Math.abs(speed) * lost;
-				if (force > 1.2 && clock - bumped > 0.35) {
-					sound.bump(force);
-					bumped = clock;
+		for (let piece = 0; piece < pieces; piece++) {
+			here = { x, z, yaw };
+			if (free(x + stepX, z + stepZ)) {
+				x += stepX;
+				z += stepZ;
+			} else {
+				// Slide along whatever was touched instead of stopping dead.
+				const slideX = Math.abs(stepX) > 1e-4 && free(x + stepX, z),
+					slideZ = Math.abs(stepZ) > 1e-4 && free(x, z + stepZ);
+				const alongX = slideX && (!slideZ || Math.abs(stepX) > Math.abs(stepZ));
+				const kept = Math.hypot(
+						alongX ? stepX : 0,
+						!alongX && slideZ ? stepZ : 0,
+					),
+					lost = 1 - kept / (Math.hypot(stepX, stepZ) || 1);
+				if (alongX) x += stepX;
+				else if (slideZ) z += stepZ;
+				if (driving) {
+					const force = Math.abs(speed) * lost;
+					if (force > 1.2 && clock - bumped > 0.35) {
+						sound.bump(force);
+						bumped = clock;
+					}
+					speed *= lost > 0.7 ? -0.18 : 1 - 3 * lost * dt;
 				}
-				speed *= lost > 0.7 ? -0.18 : 1 - 3 * lost * dt;
 			}
 		}
+		if (driving)
+			for (const w of walkers) {
+				if (w.stance.down || w.stance.lean > 0.1) continue;
+				const gap = distance(w.at[0], w.at[1], [x, z]);
+				if (Math.abs(speed) > 3.2 && onFoot(w.at[0], w.at[1], { x, z, yaw })) {
+					const side = Math.sign(
+						(w.at[0] - x) * Math.cos(yaw) - (w.at[1] - z) * Math.sin(yaw),
+					);
+					const force = Math.min(16, Math.abs(speed) * 0.55) * Math.sign(speed);
+					knock(
+						w.stance,
+						Math.sin(yaw) * force + Math.cos(yaw) * side * 2.4,
+						Math.cos(yaw) * force - Math.sin(yaw) * side * 2.4,
+					);
+					w.root.rotation.y = yaw + Math.PI;
+					w.shaken = clock;
+					speed *= 0.8;
+					sound.bump(4);
+					happened(w.who.name, "hit", fleet[car].name);
+				} else if (Math.abs(speed) > 9 && gap < 2.9 && clock - w.shaken > 20) {
+					w.shaken = clock;
+					happened(w.who.name, "scare", fleet[car].name);
+				}
+			}
+		const jolt = inside
+			? 0
+			: loose.update(
+					dt,
+					x,
+					z,
+					yaw,
+					driving,
+					wholeX / Math.max(dt, 0.001),
+					wholeZ / Math.max(dt, 0.001),
+				);
+		if (jolt > 2 && clock - bumped > 0.2) {
+			sound.bump(Math.min(5, jolt * 0.4));
+			speed *= 0.97;
+			bumped = clock;
+		}
+		animals.update(dt, x, z, driving ? speed : drift[0], !!inside);
 		if (driving) {
 			settle(cars[car], x, z, yaw, ease(dt, 16));
 		}
@@ -966,9 +1168,10 @@ export function city(
 				? ground
 				: height + (ground - height) * ease(dt, driving ? 40 : 18);
 		avatar.setEnabled(!driving);
-		avatar.position.set(x, height, z);
+		avatar.position.set(x, height + me.lift + 0.14 * me.lean, z);
+		avatar.rotation.x = (-me.lean * Math.PI) / 2;
 		const pace = Math.hypot(forward, across),
-			onTheMove = !driving && pace > 0.25,
+			onTheMove = !driving && pace > 0.25 && !me.down && grounded(me),
 			running = pace > 3.4;
 		if (onTheMove)
 			avatar.rotation.y = turn(
@@ -989,7 +1192,7 @@ export function city(
 			);
 		if (driving)
 			for (const wheel of models[car].wheels)
-				wheel.rotation.x += (speed * dt) / 0.39;
+				wheel.rotation.x += (speed * dt) / models[car].radius();
 		sound.update({
 			driving,
 			speed,
@@ -997,7 +1200,10 @@ export function city(
 			slip: hand && Math.abs(speed) > 4 ? 0.09 : (Math.abs(roll) - 0.036) * 4,
 			stride,
 			inside: !!inside,
+			nitro: boosting ? 1 : 0,
 		});
+		if (driving)
+			models[car].burn(boosting ? 1 : 0, 0.75 + 0.35 * Math.random());
 		const obstacles = inside
 			? bodies.slice(0, cars.length)
 			: [...bodies.slice(0, cars.length - (driving ? 1 : 0)), { x, z, yaw }];
@@ -1012,9 +1218,17 @@ export function city(
 					j !== i && o.loop === t.loop ? [lane(o.loop, o.travelled)] : [],
 				),
 			];
+			const beside = (o: Pose) =>
+				(o.x - at.x) * Math.sin(at.yaw) + (o.z - at.z) * Math.cos(at.yaw) < 1.2;
 			for (const gap of [1, 2.5, 4, 6, 8.5, 11]) {
 				const spot = lane(t.loop, t.travelled + gap);
-				if (!ahead.some((o) => collide(spot, o))) continue;
+				const hit = ahead.filter((o) => collide(spot, o));
+				if (!hit.length) continue;
+				// Crawl past whatever only touches the side, or both cars wait forever.
+				if (hit.every(beside)) {
+					limit = Math.min(limit, 2);
+					continue;
+				}
 				limit = Math.min(limit, Math.max(0, (gap - 2.5) * 0.7));
 				break;
 			}
@@ -1031,35 +1245,70 @@ export function city(
 			t.root.rotation.y = at.yaw;
 			const bend = Math.sin(lane(t.loop, t.travelled + 1.6).yaw - at.yaw);
 			for (const hub of t.steering) hub.rotation.y = bend * 1.2;
-			for (const wheel of t.wheels) wheel.rotation.x += (t.speed * dt) / 0.39;
+			for (const wheel of t.wheels)
+				wheel.rotation.x += (t.speed * dt) / t.radius();
 			t.root.setEnabled(!inside);
 		});
 		walkers.forEach((w, i) => {
-			const side = i % 2 ? 1 : -1;
-			const track = (Math.floor(i / 4) % 2 ? 40 : 0) * (i % 4 < 2 ? 1 : -1);
 			const near = distance(w.at[0], w.at[1], [x, z]);
-			const wary = !inside && near < (driving ? 4 : 1);
+			const { stance, who } = w,
+				talking = busy === "talk" && partner === i,
+				fallen = stance.down > 0 || stance.lean > 0.05;
+			const wary = talking || fallen || (!inside && near < (driving ? 4 : 1.7));
 			if (!wary) w.clock += dt * (0.115 + (i % 3) * 0.012);
 			const phase = w.clock % (Math.PI * 2);
-			const a = track + side * (6.42 + (i % 3) * 0.12),
-				b = (i % 4 < 2 ? 20 : -20) + 11 * Math.sin(phase);
-			const horizontal = i >= 8;
-			w.at = horizontal ? [b, a] : [a, b];
+			let base = who.post ?? [0, 0],
+				heading = who.post?.[2] ?? 0;
+			if (!who.post) {
+				const side = i % 2 ? 1 : -1;
+				const track = (Math.floor(i / 4) % 2 ? 40 : 0) * (i % 4 < 2 ? 1 : -1);
+				const a = track + side * (6.42 + (i % 3) * 0.12),
+					b = (i % 4 < 2 ? 20 : -20) + 11 * Math.sin(phase);
+				const horizontal = i >= 8;
+				base = horizontal ? [b, a] : [a, b];
+				heading =
+					(horizontal ? Math.PI / 2 : 0) + (Math.cos(phase) > 0 ? 0 : Math.PI);
+			}
+			const thrown = balance(stance, dt);
+			if (fallen) {
+				const to = [w.at[0] + thrown[0], w.at[1] + thrown[1]];
+				if (roomy(to[0], to[1]))
+					w.off = [w.off[0] + thrown[0], w.off[1] + thrown[1]];
+				else stance.push = stance.push.map((v) => v * -0.2);
+			}
+			const strayed = Math.hypot(w.off[0], w.off[1]);
+			const returning = !wary && strayed > 0.02;
+			if (returning) {
+				heading = Math.atan2(-w.off[0], -w.off[1]);
+				const share = Math.max(0, 1 - (1.4 * dt) / strayed);
+				w.off = w.off.map((v) => v * share);
+			}
+			if (talking || (wary && !fallen && near < 2.6 && !driving))
+				heading = Math.atan2(x - w.at[0], z - w.at[1]);
+			w.at = [base[0] + w.off[0], base[1] + w.off[1]];
 			const { root } = w;
-			root.position.set(w.at[0], 0.19, w.at[1]);
-			root.rotation.y = turn(
-				root.rotation.y,
-				(horizontal ? Math.PI / 2 : 0) + (Math.cos(phase) > 0 ? 0 : Math.PI),
-				ease(dt, 4),
+			root.position.set(
+				w.at[0],
+				(pavement(w.at[0], w.at[1]) ? 0.19 : altitude(w.at[0], w.at[1])) +
+					stance.lift +
+					0.14 * stance.lean,
+				w.at[1],
 			);
-			const visible = !inside && near < 34;
+			root.rotation.x = (-stance.lean * Math.PI) / 2;
+			if (!fallen)
+				root.rotation.y = turn(root.rotation.y, heading, ease(dt, 4));
+			const visible = !inside && near < (who.post ? 60 : 34);
 			root.setEnabled(visible);
-			const rate = Math.abs(Math.cos(phase)) * 11 * (0.115 + (i % 3) * 0.012);
+			const rate = returning
+				? 1.4
+				: who.post
+					? 0
+					: Math.abs(Math.cos(phase)) * 11 * (0.115 + (i % 3) * 0.012);
 			if (visible)
 				w.pose(
 					!wary && rate > 0.14,
 					false,
-					false,
+					talking && clock % 7 < 1.6,
 					undefined,
 					false,
 					false,
@@ -1096,12 +1345,20 @@ export function city(
 		const angle = view + orbit,
 			s = Math.sin(angle),
 			c = Math.cos(angle);
-		const rush = driving && !steady ? Math.min(1.2, Math.abs(speed) / 26) : 0;
-		let d = driving ? 7.4 + rush * 1.2 : 3.5;
+		if (busy === "garage" && !steady) orbit += dt * 0.22;
+		const rush =
+			driving && !steady
+				? Math.min(1.2, Math.abs(speed) / 26) + (boosting ? 0.5 : 0)
+				: 0;
+		// Leave room for the open panel on the right.
+		const shift = busy ? (driving ? 1.5 : 0.7) : 0;
+		// Step back and look down while the visitor is on the ground.
+		fallen += ((me.down && !steady ? 1 : 0) - fallen) * ease(dt, 6);
+		let d = driving ? (busy ? 6.2 : 7.4 + rush * 1.2) : 3.5 + fallen * 1.6;
 		const open = (a: number, b: number) =>
 			inside ? Math.abs(a) < 6.7 && Math.abs(b) < 5.7 : roomy(a, b);
 		while (d > 0.7 && !open(x - s * d, z - c * d)) d -= 0.15;
-		const lift = driving ? 1.25 + d * 0.17 : 1.62;
+		const lift = driving ? 1.25 + d * 0.17 : 1.62 + fallen * 0.9;
 		const goal = new V(x - s * d, height + lift + tilt * d, z - c * d);
 		// Walls apply at once; otherwise the camera trails slightly behind.
 		if (!settled || driving) eye.copyFrom(goal);
@@ -1112,7 +1369,14 @@ export function city(
 		camera.position.copyFrom(eye);
 		tend(x, z);
 		camera.fov = 0.9 + rush * 0.16;
-		camera.setTarget(new V(x + s * 3, height + (driving ? 1 : 1.3), z + c * 3));
+		const far = busy ? 0.01 : 3;
+		camera.setTarget(
+			new V(
+				x + s * far + c * shift,
+				height + (driving ? (busy ? 0.6 : 1) : 1.3 - fallen * 1.6),
+				z + c * far - s * shift,
+			),
+		);
 		avatar.setEnabled(!driving && d > 0.9);
 		if (gathering) {
 			const met = guests.show(gathering, dt);
@@ -1144,28 +1408,37 @@ export function city(
 			const door = threshold();
 			const action = gathering
 				? "At the café"
-				: door === "shop"
-					? "E · Browse the shop"
-					: door === "cafe"
-						? "E · Meet people here"
-						: inside
-							? "U · Change floor   H · Leave"
-							: store() >= 0
-								? `E · ${brands[store()]}`
-								: distance(x, z, home) < 4
-									? "H · Enter home"
-									: driving
-										? "F · Exit car"
-										: nearest() >= 0
-											? "F · Drive"
-											: "On foot";
+				: door === "talk"
+					? `E · Talk to ${walkers[listener()].who.name}`
+					: door === "garage"
+						? "E · Modify car   F · Exit car"
+						: door === "shop"
+							? "E · Browse the shop"
+							: door === "cafe"
+								? "E · Meet people here"
+								: inside
+									? "U · Change floor   H · Leave"
+									: store() >= 0
+										? `E · ${brands[store()]}`
+										: distance(x, z, home) < 4
+											? "H · Enter home"
+											: driving
+												? atBay(x, z)
+													? "Slow down to stop at the garage"
+													: "F · Exit car"
+												: nearest() >= 0
+													? "F · Drive"
+													: "On foot";
 			show({
 				x,
 				z,
 				angle,
 				inside,
-				door: gathering ? "" : door,
+				door: gathering || busy ? "" : door,
 				car,
+				person: listener() >= 0 ? walkers[listener()].index : -1,
+				nitro: driving && ratings[car].tank ? boost : -1,
+				boosting,
 				target,
 				place: inside
 					? `Home / floor ${inside}`
@@ -1218,6 +1491,15 @@ export function city(
 	return {
 		visit,
 		square,
+		tune,
+		knockOn: () => knockOn(threshold()),
+		/** Ends a conversation or a garage visit. */
+		release: () => {
+			busy = "";
+			partner = -1;
+			orbit = 0;
+			settled = false;
+		},
 		stop: () => {
 			window.removeEventListener("keydown", down);
 			window.removeEventListener("keyup", up);

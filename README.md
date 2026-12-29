@@ -13,23 +13,32 @@ Open **Choose avatar** to preview 12 looks. Drag to rotate, switch between Face,
 
 ## The city
 
-Choose **Enter the world**. You start in the red coupe. Your last position stays on this device until you select Reset progress. Follow the mint circles for the circuit, or ignore them and explore. The blue car is parked by the left kerb just ahead and the gold car is on the eastern road.
+Choose **Enter the world**. You start in the red Comet GT. Your last position stays on this device until you select Reset progress. Follow the mint circles for the circuit, or ignore them and explore. Five more cars are parked around the map: a hatchback, a saloon, a 4x4, a pickup and an auto-rickshaw.
 
 | Input | Action |
 | --- | --- |
 | WASD or arrows | Drive or walk |
-| Space, Shift | Brake, run |
+| Space | Brake, or jump on foot |
+| Shift | Nitro, or run on foot |
 | Mouse drag | Look around |
 | F | Enter or leave a car |
-| E | Browse the Bazaar, meet people in a square or inspect a showroom |
+| E | Talk to someone, modify a car at the garage, browse the Bazaar, meet people in a square or inspect a showroom |
 | H, U | Enter or leave the home, switch between lounge and bedroom |
 | P or Phone | Pause and open Routes, Garage, Camera, Home, World Plaza or Pairs |
 | M, R | Switch between the six-gate circuit and five-stop courier run, restart |
-| 1–4, 5, 6, 7, 8 | Before a run, jump to a showroom, home, the Bazaar, the Jaipur square or the fort |
+| 1–4, 5, 6, 7, 8, 9, 0 | Before a run, jump to a showroom, home, the Bazaar, the Jaipur square, the fort, the garage or the forest |
 
-On the map, B is the Bazaar, H is home and the cups are café squares. Traffic keeps right, slows for corners and waits behind anything in its lane. Pedestrians stop for a nearby car. City runs, paint and personal bests last until you leave the world. Brand names identify independent concept displays only. No brand participation or sales are implied.
+On the map, B is the Bazaar, H is home and the cups are café squares. Traffic keeps right, slows for corners and waits behind anything in its lane. Pedestrians stop for a nearby car. City runs and personal bests last until you leave the world. Paint and fitted parts stay on this device until you reset progress. Brand names identify independent concept displays only. No brand participation or sales are implied.
 
-**Open country** starts where the streets end. Four highways lead past villages to the hills, about 840 metres from edge to edge. A sandstone fort stands on a rise to the north-west. Cars follow the slope and lose speed off the road. The minimap zooms out once you leave town.
+**Open country** starts where the streets end. Four highways lead past villages to the hills, about 1.6 kilometres from edge to edge. A square ring road joins the highways. A sandstone fort stands on a rise to the north-west. Cars follow the slope and lose speed off the road. The minimap zooms out once you leave town and marks the fort, forest, lake, airstrip and garage.
+
+**Bashir's garage** is just north of town. Stop on the forecourt and press E to fit an engine, nitro, tyres, ride height, rear wing, paint, rims and underglow. Every part is free and changes how the car drives. Nitro refills while you drive, and faster while you slide.
+
+**Residents.** 24 named people live here. They remember your name, a note you ask them to keep, the car you came in, chai, apologies, near misses and being hit, and some of them tell a friend. Replies are written lines chosen by rules in [people.ts](packages/contracts/people.ts). No AI service is used and nothing leaves this device. Reset progress erases it.
+
+**Physics.** Crates, barrels and cones tumble when hit. People fall, slide and get up, and so do you if you step out of a moving car. This is a simplified fall of the whole body, not a jointed ragdoll. The rules are in [physics.ts](packages/contracts/physics.ts).
+
+**Wildlife.** Deer, stags, foxes and wolves live in the forest. Cows, a bull and horses graze in the open. They wander, and run when you come too close. The sun moves slowly across the sky.
 
 **Rose Bazaar** is in the Jaipur district. Walk to the green awning and choose Enter shop. The catalog also works without 3D. The bag lasts for this page session. All listings and checkout actions are fictional.
 

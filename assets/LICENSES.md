@@ -6,6 +6,14 @@
 
 The fictional skin atlas in apps/web/public/people/portraits.png was created for this project with OpenAI image generation. The game loads portraits.webp, a compressed copy.
 
+## Licensed car
+
+apps/web/public/cars/concept.glb is adapted from [Car Concept](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept) by Eric Chadwick, © Darmstadt Graphics Group GmbH, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes: simplified geometry, merged parts, replaced materials, and removed logos and the licence plate. No endorsement is implied.
+
+## Animals
+
+The files in apps/web/public/animals are from the Ultimate Animated Animal Pack by [Quaternius](https://quaternius.com), released under CC0 1.0 and downloaded from Poly Pizza: [deer](https://poly.pizza/m/T6Cs7tmMHJ), [stag](https://poly.pizza/m/tQdzbZ1Cmw), [cow](https://poly.pizza/m/26zM1outCr), [bull](https://poly.pizza/m/a8PIIYwF7r), [fox](https://poly.pizza/m/Bc97C66HKi), [wolf](https://poly.pizza/m/P1gU3Qkr9r) and [horse](https://poly.pizza/m/qvTrSG9pZF). Changes: kept four animations, merged materials into vertex colours and smoothed the shading.
+
 ## Photo scans
 
 All files in apps/web/public/scans come from [Poly Haven](https://polyhaven.com) under [CC0](https://polyhaven.com/license). They were resized to WebP, with colours divided by their average so the game can tint them. Shading maps were baked into the colour. Files ending in -n are normal maps.
@@ -36,7 +44,9 @@ All files in apps/web/public/scans come from [Poly Haven](https://polyhaven.com)
 - apps/web/sound.ts — synthesised engine, footsteps, ambience, birds and horn. No recordings.
 - apps/web/style.css — CSS pottery previews and system fonts.
 - apps/web/terrace.ts — procedural café squares, plants and original stylized landmark views. The guests use the licensed character assets above.
-- apps/web/models.ts — original procedural human figures, pedestrian animation and vehicle body profiles, wheels and trim. No real-person likenesses or manufacturer meshes.
+- apps/web/models.ts — original procedural human figures, and pedestrian animation. No real-person likenesses.
+- apps/web/vehicles.ts — original hatchback, saloon, 4x4, pickup and auto-rickshaw, plus loading of the licensed concept car above. Names are fictional and no manufacturer meshes or badges are used.
+- apps/web/workshop.ts, clutter.ts and wildlife.ts — original garage, crates, barrels, cones and birds.
 - apps/web/city.ts and Drive.tsx — original procedural vehicles, street geometry, furniture, avatar, signs and generic vector category illustrations. Third-party names appear as plain text in unofficial local concepts. No logos, licensed product designs or sponsorships are included. Review brand use before public release.
 
 Package licenses remain with their respective authors. Review notices before distributing the build.

@@ -2,7 +2,17 @@ import { Phone } from "./Phone";
 import { useEffect, useState, useRef } from "react";
 import type { Hud, Spot } from "./city";
 import { Meet } from "./Meet";
-import { fort } from "../../packages/contracts/land.ts";
+import { Talk } from "./Talk";
+import { Garage } from "./Garage";
+import {
+	bay,
+	forest,
+	fort,
+	lake,
+	strip,
+} from "../../packages/contracts/land.ts";
+import { fleet } from "../../packages/contracts/tuning.ts";
+import { residents } from "../../packages/contracts/people.ts";
 import {
 	brands,
 	displays,
@@ -30,11 +40,14 @@ export function Drive({
 	save: (spot: Spot) => void;
 }) {
 	const world = useRef<World>(null),
-		cafe = useRef<HTMLDialogElement>(null);
+		cafe = useRef<HTMLDialogElement>(null),
+		side = useRef<HTMLDialogElement>(null),
+		lastCar = useRef(-1);
 	const props = useRef({ shop, saved, save });
 	props.current = { shop, saved, save };
 	const canvas = useRef<HTMLCanvasElement>(null);
 	const [hud, show] = useState<Hud>(),
+		[panel, slide] = useState<{ door: "talk" | "garage"; index: number }>(),
 		[brand, open] = useState(-1),
 		[failed, fail] = useState(false);
 	const dialog = useRef<HTMLDialogElement>(null);
@@ -47,14 +60,22 @@ export function Drive({
 					const made = city(
 						canvas.current,
 						low,
-						show,
+						(next) => {
+							if (next.car >= 0) lastCar.current = next.car;
+							show(next);
+						},
 						(i) => {
 							open(i);
 							dialog.current?.showModal();
 							window.dispatchEvent(new Event("blur"));
 						},
-						(door) => {
+						(door, index) => {
 							window.dispatchEvent(new Event("blur"));
+							if (door === "talk" || door === "garage") {
+								slide({ door, index });
+								side.current?.showModal();
+								return;
+							}
 							if (door === "shop") props.current.shop();
 							else cafe.current?.showModal();
 						},
@@ -76,7 +97,7 @@ export function Drive({
 		};
 	}, [low]);
 	const far = !!hud && Math.max(Math.abs(hud.x), Math.abs(hud.z)) > 80,
-		scale = far ? 0.112 : 0.61;
+		scale = far ? 0.058 : 0.61;
 	function pin([x, z]: number[], name: string, angle = 0, key = name) {
 		return (
 			<i
@@ -107,11 +128,18 @@ export function Drive({
 					{!hud.inside && (
 						<div className={far ? "map far" : "map"}>
 							{far ? (
-								pin(fort, "⛫")
+								<>
+									{pin(fort, "⛫")}
+									{pin(forest, "♣")}
+									{pin(lake, "≈")}
+									{pin([strip.x, strip.to / 2], "✈")}
+									{pin([bay[0], bay[1] + 20], "⚙")}
+								</>
 							) : (
 								<>
 									{stops.map((p, i) => pin(p, String(i + 1)))}
 									{pin(home, "H")}
+									{pin([0, 77], "⚙")}
 									{pin(bazaar, "B")}
 									{squares.map((p, i) => pin(p, "☕", 0, `cafe ${i}`))}
 								</>
@@ -124,22 +152,41 @@ export function Drive({
 						<b>
 							{hud.speed} km/h　 {hud.action}
 						</b>
+						{hud.nitro >= 0 && (
+							<span
+								className={hud.boosting ? "tank lit" : "tank"}
+								aria-hidden="true"
+							>
+								<i style={{ width: `${hud.nitro * 100}%` }} />
+							</span>
+						)}
 						{hud.door && (
 							<button
 								type="button"
 								onClick={() =>
-									hud.door === "shop" ? shop() : cafe.current?.showModal()
+									hud.door === "shop"
+										? shop()
+										: hud.door === "cafe"
+											? cafe.current?.showModal()
+											: world.current?.knockOn()
 								}
 							>
-								{hud.door === "shop" ? "Enter shop" : "Meet people"}
+								{hud.door === "shop"
+									? "Enter shop"
+									: hud.door === "cafe"
+										? "Meet people"
+										: hud.door === "garage"
+											? "Open garage"
+											: `Talk to ${residents[hud.person]?.name ?? "them"}`}
 							</button>
 						)}
 						<span className="hint">
-							WASD / arrows to move · Shift to run · Space to brake · Drag to
-							look
+							{hud.car >= 0
+								? `${fleet[hud.car].name} · WASD to drive · Shift nitro · Space brake · Drag to look`
+								: "WASD to walk · Shift run · Space jump · E talk · Drag to look"}
 							<br />
 							Jump before a run · 1–4 showrooms · 5 home · 6 Bazaar · 7 café · 8
-							fort
+							fort · 9 garage · 0 forest
 						</span>
 					</aside>
 				</>
@@ -158,6 +205,31 @@ export function Drive({
 					leave={() => join("")}
 				/>
 			)}
+			<dialog
+				ref={side}
+				className="live"
+				aria-label={panel?.door === "garage" ? "Garage" : "Conversation"}
+				onClose={() => {
+					slide(undefined);
+					world.current?.release();
+				}}
+			>
+				{panel?.door === "talk" && (
+					<Talk
+						key={panel.index}
+						index={panel.index}
+						car={lastCar.current}
+						close={() => side.current?.close()}
+					/>
+				)}
+				{panel?.door === "garage" && (
+					<Garage
+						car={panel.index}
+						world={world}
+						close={() => side.current?.close()}
+					/>
+				)}
+			</dialog>
 			<dialog ref={cafe} className="door">
 				<h2>Sky Café</h2>
 				<p>Meet other guests in this square, or open a table for friends.</p>

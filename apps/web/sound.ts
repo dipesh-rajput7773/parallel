@@ -35,6 +35,7 @@ export type Motion = {
 	driving?: boolean;
 	stride?: number;
 	inside?: boolean;
+	nitro?: number;
 };
 /** Synthesised ambience, engine and footsteps. No recordings are used. */
 export function soundscape(place: Place) {
@@ -82,7 +83,8 @@ export function soundscape(place: Place) {
 		running.push(swell);
 	}
 	const tyres = wash("bandpass", 900, 0.6, 0),
-		skid = wash("bandpass", 1900, 5, 0);
+		skid = wash("bandpass", 1900, 5, 0),
+		jet = wash("bandpass", 1250, 0.7, 0);
 	const tone = audio.createBiquadFilter(),
 		motor = audio.createGain();
 	tone.type = "lowpass";
@@ -150,9 +152,9 @@ export function soundscape(place: Place) {
 			inside = !!m.inside;
 			air.gain.gain.setTargetAtTime(inside ? 0.04 : airLevel, now, 0.3);
 			// Four ratios give the rise and drop of a gearbox.
-			const gear = [7, 13, 20].filter((v) => speed >= v).length,
-				low = [0, 7, 13, 20][gear],
-				span = [7, 6, 7, 8][gear];
+			const gear = [7, 13, 20, 30, 43].filter((v) => speed >= v).length,
+				low = [0, 7, 13, 20, 30, 43][gear],
+				span = [7, 6, 7, 10, 13, 20][gear];
 			const revs = 44 + (gear ? 26 : 0) + ((speed - low) / span) * 62;
 			for (const { o, ratio } of cylinders)
 				o.frequency.setTargetAtTime(revs * ratio, now, 0.07);
@@ -176,6 +178,8 @@ export function soundscape(place: Place) {
 				now,
 				0.05,
 			);
+			jet.gain.gain.setTargetAtTime(m.nitro ? 0.2 : 0, now, 0.06);
+			jet.filter.frequency.setTargetAtTime(m.nitro ? 1900 : 700, now, 0.35);
 			const stride = m.stride ?? 0;
 			if (Math.floor(stride) !== steps) {
 				steps = Math.floor(stride);

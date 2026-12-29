@@ -272,11 +272,140 @@ dialog::backdrop {
 }
 .map.far {
 	background:
-		linear-gradient(#62758a, #62758a) center / 18% 18% no-repeat,
+		linear-gradient(#62758a, #62758a) center / 11% 11% no-repeat,
+		linear-gradient(#0000, #0000) center / 0 0 no-repeat,
 		linear-gradient(90deg, transparent 49%, #8b98a5 49% 51%, transparent 51%),
 		linear-gradient(transparent 49%, #8b98a5 49% 51%, transparent 51%),
 		#39452f;
 }
 .map.far i:not(.you, .goal) {
 	font-size: 10px;
+}
+.map.far::before {
+	content: "";
+	position: absolute;
+	inset: 31.4%;
+	border: 3px solid #8b98a5;
+}
+.tank {
+	display: block;
+	height: 7px;
+	margin: 6px auto 2px;
+	width: 220px;
+	max-width: 100%;
+	border-radius: 4px;
+	background: #ffffff26;
+	overflow: hidden;
+}
+.tank i {
+	display: block;
+	height: 100%;
+	background: #4a9dff;
+}
+.tank.lit i {
+	background: linear-gradient(90deg, #4a9dff, #d8f3ff);
+}
+dialog.live {
+	margin: 0 0 0 auto;
+	width: 380px;
+	max-width: 100%;
+	height: 100dvh;
+	max-height: none;
+	border-radius: 18px 0 0 18px;
+	padding: 26px 26px 30px;
+	overflow-y: auto;
+	background: #101b30f2;
+	color: #eee;
+	font-size: 15px;
+}
+dialog.live::backdrop {
+	background: none;
+}
+dialog.live h2 {
+	font-size: 38px;
+	margin: 10px 0 14px;
+	letter-spacing: -0.02em;
+}
+dialog.live small {
+	color: #68f6d9;
+}
+dialog.live fieldset {
+	border: 0;
+	padding: 0;
+	margin: 14px 0 0;
+}
+dialog.live legend {
+	font-size: 13px;
+	color: #a9b6c9;
+	margin-bottom: 5px;
+}
+dialog.live button {
+	padding: 9px 14px;
+	margin: 0 6px 6px 0;
+	font-size: 14px;
+	background: #24334f;
+}
+dialog.live button[aria-pressed="true"] {
+	outline: 2px solid #68f6d9;
+	outline-offset: 1px;
+}
+dialog.live button.paint {
+	width: 32px;
+	height: 32px;
+	padding: 0;
+	border: 1px solid #ffffff44;
+	vertical-align: top;
+}
+dialog.live .done {
+	background: #1d7a6d;
+	margin-top: 18px;
+}
+.said {
+	min-height: 96px;
+	font-size: 17px;
+	max-width: none;
+}
+.choices button {
+	display: block;
+	width: 100%;
+	text-align: left;
+	border-radius: 12px;
+}
+.mood {
+	font-size: 13px;
+	color: #a9b6c9;
+}
+dialog.live input {
+	display: block;
+	width: 100%;
+	margin: 8px 0 12px;
+	padding: 11px;
+	border-radius: 10px;
+	border: 1px solid #ffffff55;
+	background: #0a1222;
+	color: white;
+	font: 16px system-ui;
+}
+.stat {
+	display: grid;
+	grid-template-columns: 105px 1fr 74px;
+	align-items: center;
+	gap: 10px;
+	font-size: 13px;
+	line-height: 1.8;
+}
+.stat i {
+	height: 6px;
+	border-radius: 3px;
+	background: #ffffff1f;
+	overflow: hidden;
+}
+.stat b {
+	display: block;
+	height: 100%;
+	background: #68f6d9;
+}
+.drive:has(dialog.live[open]) > aside,
+.drive:has(dialog.live[open]) .openPhone {
+	display: none;
 }
