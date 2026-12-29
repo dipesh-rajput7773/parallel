@@ -1,3 +1,5 @@
+import { look } from "./look";
+import { human } from "./models";
 import * as B from "babylonjs";
 import { safe, near, walls } from "../../packages/contracts/world.ts";
 import { products } from "../../packages/contracts/shop.ts";
@@ -102,16 +104,9 @@ export function start(
 			shape(x, 1.6, z, 0.45, 3.2, 0.45, dark, true);
 			shape(x, 3.5, z, 3, 2.8, 3, "#478579", true);
 		}
-	const hero = new B.TransformNode("guest", scene);
-	shape(0, 1, 0, 0.67, 0.83, 0.46, blue, false, hero);
-	shape(0, 1.64, 0, 0.48, 0.5, 0.48, "#ae6345", true, hero);
-	shape(0, 1.88, 0, 0.59, 0.26, 0.59, "#ff9737", true, hero);
-	const legs = [-0.18, 0.18].map((x) =>
-		shape(x, 0.34, 0, 0.26, 0.66, 0.28, dark, false, hero),
-	);
+	const { root: hero, pose } = human(scene, blue, look() ?? 0);
 	let yaw = 0,
-		last = false,
-		phase = 0;
+		last = false;
 	const keys = new Set<string>();
 	const down = (e: KeyboardEvent) => keys.add(e.key.toLowerCase());
 	const up = (e: KeyboardEvent) => {
@@ -148,10 +143,8 @@ export function start(
 		hero.position.set(x, 0, z);
 		if (f || r) {
 			hero.rotation.y = Math.atan2(dx, dz);
-			phase += speed * 3;
 		}
-		legs[0].rotation.x = f || r ? Math.sin(phase) * 0.5 : 0;
-		legs[1].rotation.x = -legs[0].rotation.x;
+		pose(!!(f || r));
 		let dist = 0.25;
 		while (dist < 5 && safe(x - s * dist, z - c * dist)) dist += 0.1;
 		cam.position.set(x - s * dist, 1.85 + dist * 0.32, z - c * dist);

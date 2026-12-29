@@ -1,3 +1,4 @@
+import { look } from "./look";
 import { useEffect, useRef, useState } from "react";
 import {
 	names,
@@ -30,7 +31,13 @@ export function Meet({
 		[item, choose] = useState(0),
 		[rendered, ready] = useState(false),
 		[failed, fail] = useState(false);
-	const [code] = useState(() => (plaza ? `plaza-${plaza}` : (/^#[a-f0-9-]{36}$/.test(location.hash) ? location.hash.slice(1) : uuid())));
+	const [code] = useState(() =>
+		plaza
+			? `plaza-${plaza}`
+			: /^#[a-f0-9-]{36}$/.test(location.hash)
+				? location.hash.slice(1)
+				: uuid(),
+	);
 	const url = `${location.origin + location.pathname}#${code}`;
 	useEffect(() => {
 		let live = true,
@@ -55,7 +62,7 @@ export function Meet({
 			fetch("/api/room", {
 				method: "POST",
 				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ code, token, action, dx, dz }),
+				body: JSON.stringify({ code, token, look: look(), action, dx, dz }),
 				keepalive: action?.type === "leave",
 				signal: AbortSignal.timeout(5000),
 			});

@@ -303,7 +303,7 @@ export function terrace(
 				: moving
 					? Math.atan2(dx, dz)
 					: Math.PI;
-			g.pose(moving, p.sitting, !!p.sign);
+			g.pose(moving, p.sitting, !!p.sign, p.look);
 		});
 		const wide = Math.max(1, 1.3 / engine.getAspectRatio(camera));
 		camera.position.set(

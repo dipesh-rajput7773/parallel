@@ -35,6 +35,7 @@ export const places = [
 export const gifts = ["Chai", "Tulip", "Paper star"];
 export type Person = {
 	id: number;
+	look: number;
 	x: number;
 	z: number;
 	place: number;

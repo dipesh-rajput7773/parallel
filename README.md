@@ -7,6 +7,10 @@ npm ci
 npm run dev
 ```
 
+## Character studio
+
+Open **Choose avatar** to preview 12 looks. Drag to rotate, switch between Face, Full body and Walk, then select **Use this avatar**. Your choice stays on this device until you reset progress. The same look appears on foot in City Drive, in the Bazaar and in social rooms. Guests without a selection get a default model. The game loads models as needed and falls back to simple shapes if an asset fails. See [character credits](assets/LICENSES.md).
+
 ## World Plaza
 
 Choose **Join World Plaza** to meet other guests on this server without an invite. Select the same numbered plaza and landmark to see each other. The prototype offers 20 plaza choices with 12 slots apiece. These are configuration limits, not measured capacity. The current preview is local. The trusted network instructions below also apply to plazas. Private Sky Café links still have four places.

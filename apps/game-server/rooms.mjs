@@ -1,3 +1,4 @@
+import { validLook } from "../../packages/contracts/avatars.ts";
 import {
 	names,
 	places,
@@ -16,7 +17,7 @@ function prune(now) {
 }
 const valid = (s) => typeof s === "string" && /^[a-f0-9-]{36}$/.test(s);
 export function handle(
-	{ code, token, dx = 0, dz = 0, action },
+	{ code, token, look, dx = 0, dz = 0, action },
 	now = Date.now(),
 ) {
 	if (
@@ -53,6 +54,7 @@ export function handle(
 			p: {
 				id,
 				...spawn(id),
+				look: validLook(look) ? look : id,
 				place: 0,
 				sitting: false,
 				sign: "",

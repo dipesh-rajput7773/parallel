@@ -1,3 +1,4 @@
+import { rig } from "./actors";
 import * as B from "babylonjs";
 const V = B.Vector3;
 function paint(scene: B.Scene, c: string, shine = 0) {
@@ -11,7 +12,7 @@ function paint(scene: B.Scene, c: string, shine = 0) {
 	if (c === "#ff2515" || c === "#e8faff") m.emissiveColor = m.diffuseColor;
 	return m;
 }
-export function human(scene: B.Scene, shirt: string, index: number) {
+function simpleHuman(scene: B.Scene, shirt: string, index: number) {
 	const root = new B.TransformNode("person", scene);
 	const skin = ["#ad6644", "#da9869", "#774430", "#e0ab85"][index % 4],
 		hair = index % 3 ? "#231c21" : "#49302a",
@@ -233,4 +234,42 @@ export function coupe(scene: B.Scene, color: string, index: number) {
 	shadow.position.y = 0.039;
 	shadow.material = paint(scene, "#202430");
 	return { root, enamel, wheels };
+}
+export function human(scene: B.Scene, shirt: string, index: number) {
+	const root = new B.TransformNode("person", scene);
+	const fallback = simpleHuman(scene, shirt, index);
+	fallback.root.parent = root;
+	let loaded: Awaited<ReturnType<typeof rig>>;
+	let requested = -1;
+	function pose(
+		walking: boolean,
+		sit = false,
+		wave = false,
+		id = index,
+		run = false,
+	) {
+		if (requested !== id) {
+			requested = id;
+			loaded?.dispose();
+			loaded = undefined;
+			fallback.root.setEnabled(true);
+			rig(scene, root, id)
+				.then((actor) => {
+					if (requested !== id) {
+						actor?.dispose();
+						return;
+					}
+					if (actor) {
+						loaded = actor;
+						fallback.root.setEnabled(false);
+					}
+				})
+				.catch((e) => {
+					if (!scene.isDisposed) console.warn("Using fallback actor", e);
+				});
+		}
+		if (loaded) loaded.play(walking, sit, wave, run);
+		else fallback.pose(walking, sit, wave);
+	}
+	return { root, pose };
 }

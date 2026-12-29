@@ -1,3 +1,5 @@
+import { Avatar } from "./Avatar";
+import { chooseLook } from "./look";
 import { useEffect, useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { products, money, total } from "../../packages/contracts/shop.ts";
@@ -119,6 +121,7 @@ function App() {
 							Meet up to three friends at Sky Café. Share chai, plant flowers
 							and travel together.
 						</p>
+						{button("Choose avatar", () => go("avatar"))}{" "}
 						{button("Join World Plaza", () => go("plaza"))}{" "}
 						{button("Meet at Sky Café", () => go("meet"))}{" "}
 						{button("Drive the city  →", () => go("city"))}{" "}
@@ -141,6 +144,7 @@ function App() {
 							</label>{" "}
 							{button("Reset progress", () => {
 								Object.assign(guest, initial);
+								chooseLook();
 								quality(false);
 								try {
 									localStorage.removeItem(key);
@@ -151,6 +155,7 @@ function App() {
 					<div className="art" />
 				</main>
 			)}
+			{page === "avatar" && <Avatar back={() => go("home")} />}
 			{page === "game" && <Game shop={() => go("shop")} />}
 			{page === "plaza" && (
 				<Meet key={plaza} low={low} plaza={plaza} change={change} />

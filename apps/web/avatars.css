@@ -1,0 +1,87 @@
+.studio {
+	display: grid;
+	grid-template-columns: 1.25fr 1fr;
+}
+.studio section {
+	padding: 5% 7%;
+}
+.studio h2 {
+	font-size: clamp(32px, 4vw, 60px);
+	margin: 18px 0;
+}
+.studio h3 {
+	text-transform: capitalize;
+}
+.portrait {
+	position: sticky;
+	top: 0;
+	height: calc(100dvh - 70px);
+	background: #152930;
+}
+.portrait canvas {
+	height: 100%;
+	cursor: grab;
+}
+.portrait > div,
+.portrait > p {
+	position: absolute;
+	bottom: 18px;
+	left: 50%;
+	transform: translateX(-50%);
+	display: flex;
+	gap: 5px;
+	white-space: nowrap;
+}
+.portrait > p {
+	color: white;
+	bottom: 50%;
+}
+.portrait button {
+	background: #0d2028;
+}
+.portrait button[aria-pressed="true"] {
+	background: #fbd596;
+	color: #122f36;
+}
+.looks {
+	display: grid;
+	grid-template-columns: repeat(4, 1fr);
+	gap: 8px;
+}
+.looks button {
+	border-radius: 13px;
+	background: #f5e6d2;
+	border: 2px solid transparent;
+	padding: 0;
+	overflow: hidden;
+}
+.looks img {
+	width: 100%;
+	height: clamp(70px, 12vh, 132px);
+	object-fit: cover;
+}
+.looks button[aria-pressed="true"],
+.looks button:hover {
+	border-color: #ac4128;
+	background: #ffdbad;
+}
+.credits,
+.credits a {
+	color: #455b5b;
+	font-size: 13px;
+}
+.hero section > button {
+	margin-bottom: 8px;
+}
+@media (max-width: 760px) {
+	.studio {
+		display: block;
+	}
+	.portrait {
+		height: 48dvh;
+		z-index: 1;
+	}
+	.portrait button {
+		padding: 10px 14px;
+	}
+}

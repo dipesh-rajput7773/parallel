@@ -1,3 +1,4 @@
+import { look } from "./look";
 import { human, coupe } from "./models";
 import * as B from "babylonjs";
 import {
@@ -263,9 +264,13 @@ export function city(
 	cars[0].position.set(2.8, 0, 0);
 	cars[1].position.set(-3, 0, 0);
 	cars[2].position.set(43, 0, 21);
-	const { root: avatar, pose } = human(scene, "#ee6831", 0);
+	const { root: avatar, pose } = human(scene, "#ee6831", look() ?? 0);
 	const walkers = Array.from({ length: low ? 6 : 16 }, (_, i) =>
-		human(scene, ["#3b687f", "#782850", "#e2ae43", "#228878"][i % 4], i),
+		human(
+			scene,
+			["#3b687f", "#782850", "#e2ae43", "#228878"][i % 4],
+			(i + 1) % (low ? 3 : 6),
+		),
 	);
 	const room = new B.TransformNode("loft", scene);
 	room.position.y = 120;
@@ -458,8 +463,8 @@ export function city(
 		}
 		avatar.setEnabled(!driving);
 		avatar.position.set(x, inside ? 120.1 : 0, z);
-		avatar.rotation.y = yaw;
-		pose(!!(f || r));
+		avatar.rotation.y = yaw + (f || r ? Math.atan2(r, f) : 0);
+		if (!driving) pose(!!(f || r), false, false, look() ?? 0, true);
 		if (driving)
 			for (const wheel of models[car].wheels)
 				wheel.rotation.x += (speed * dt) / 0.39;
@@ -502,9 +507,13 @@ export function city(
 		const angle = yaw + orbit,
 			s = Math.sin(angle),
 			c = Math.cos(angle);
-		let d = driving ? 9 : 5;
+		let d = driving ? 9 : 3.25;
 		while (!inside && d > 1 && !clearRoad(x - s * d, z - c * d, 0.3)) d -= 0.25;
-		camera.position.set(x - s * d, inside ? 125 : 1.7 + d * 0.27, z - c * d);
+		camera.position.set(
+			x - s * d,
+			inside ? 125 : driving ? 1.7 + d * 0.27 : 1.72,
+			z - c * d,
+		);
 		camera.setTarget(new V(x + s * 3, inside ? 120.6 : 1.12, z + c * 3));
 		sky.position.copyFrom(camera.position);
 		if (Math.floor(clock * 12) !== Math.floor((clock - dt) * 12)) {
