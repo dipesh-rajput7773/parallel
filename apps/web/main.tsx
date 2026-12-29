@@ -1,0 +1,192 @@
+import { useEffect, useState, useRef } from "react";
+import { createRoot } from "react-dom/client";
+import { products, money, total } from "../../packages/contracts/shop.ts";
+import { safe } from "../../packages/contracts/world.ts";
+import "./style.css";
+const key = "rose-v1";
+const initial = { x: 0, z: -4, low: false };
+const guest = { ...initial };
+try {
+	const g = JSON.parse(localStorage.getItem(key) || "null");
+	if (g && safe(g.x, g.z))
+		Object.assign(guest, { x: g.x, z: g.z, low: g.low === true });
+} catch {}
+function save() {
+	try {
+		localStorage.setItem(key, JSON.stringify(guest));
+	} catch {}
+}
+function Game({ shop }: { shop: () => void }) {
+	const ref = useRef<HTMLCanvasElement>(null);
+	const [message, set] = useState("Loading plaza…");
+	const [near, prompt] = useState(false);
+	useEffect(() => {
+		let active = true,
+			stop: (() => void) | undefined;
+		import("./world")
+			.then(({ start }) => {
+				if (active && ref.current) {
+					stop = start(ref.current, guest, prompt, save);
+					set("");
+				}
+			})
+			.catch(() => {
+				if (active) set("3D unavailable. Browse the catalog below.");
+			});
+		return () => {
+			active = false;
+			stop?.();
+		};
+	}, []);
+	return (
+		<>
+			<canvas aria-label="Rose Bazaar" ref={ref} />
+			<aside>
+				{message ||
+					"WASD or arrows to walk · Drag to look · Follow the teal awning"}{" "}
+				{(near || message.startsWith("3D")) && (
+					<button type="button" onClick={shop}>
+						Enter shop
+					</button>
+				)}
+			</aside>
+		</>
+	);
+}
+function App() {
+	const [page, go] = useState("home"),
+		[q, update] = useState([0, 0, 0]),
+		[low, quality] = useState(guest.low);
+	const [playing, play] = useState(false);
+	const sum = total(q);
+	function button(label: string, fn: () => void) {
+		return (
+			<button type="button" onClick={fn}>
+				{label}
+			</button>
+		);
+	}
+	function back() {
+		go(playing ? "game" : "home");
+	}
+	return (
+		<>
+			<header>
+				<strong>✳ Parallel World</strong>
+				<nav>
+					{page !== "shop" && button("Catalog", () => go("shop"))}
+					{button(`Bag (${q.reduce((a, b) => a + b, 0)})`, () =>
+						go("bag"),
+					)}
+					{page !== "home" &&
+						button("Exit", () => {
+							play(false);
+							go("home");
+						})}
+				</nav>
+			</header>
+			{page === "home" && (
+				<main className="hero">
+					<section>
+						<small>JAIPUR INSPIRED　 /　 DISTRICT 01</small>
+						<h1>
+							Rose
+							<br />
+							Bazaar
+						</h1>
+						<p>
+							Walk the sunlit plaza, step into the pottery shop and explore at
+							your own pace.
+						</p>
+						{button("Play as guest  →", () => {
+							play(true);
+							go("game");
+						})}
+						<p>
+							<label>
+								<input
+									type="checkbox"
+									checked={low}
+									onChange={() => {
+										guest.low = !low;
+										quality(!low);
+										save();
+									}}
+								/>{" "}
+								Low graphics
+							</label>{" "}
+							{button("Reset progress", () => {
+								Object.assign(guest, initial);
+								quality(false);
+								try {
+									localStorage.removeItem(key);
+								} catch {}
+							})}
+						</p>
+					</section>
+					<div className="art" />
+				</main>
+			)}
+			{page === "game" && <Game shop={() => go("shop")} />}
+			{["shop", "bag", "done"].includes(page) && (
+				<main>
+					<small>ROSE BAZAAR　 /　 SIMULATED LISTINGS</small>
+					<h2>
+						{page === "shop"
+							? "Pottery studio"
+							: page === "bag"
+								? "Demo bag"
+								: "Demo complete"}
+					</h2>
+					<p>No charge, order or delivery.</p>
+					{page !== "done" && (
+						<div className="grid">
+							{products.map((p, i) => {
+								function change(n: number) {
+									update(q.map((v, j) => (j === i ? Math.max(0, v + n) : v)));
+								}
+								return page === "bag" && !q[i] ? null : (
+									<article key={p.name}>
+										<div
+											className="pot"
+											style={{
+												color: p.color,
+												borderRadius: ["15% 15% 48% 48%", "45%", "10%"][i],
+											}}
+										/>
+										<small>{p.kind} · Demo</small>
+										<h3>{p.name}</h3>
+										{p.variant}
+										<p>{money(p.price)}</p>
+										{q[i] ? (
+											<>
+												{button("−", () => change(-1))} {q[i]}{" "}
+												{button("+", () => change(1))}　{money(p.price * q[i])}
+											</>
+										) : (
+											button("Add to bag", () => change(1))
+										)}
+									</article>
+								);
+							})}
+						</div>
+					)}
+					{page === "bag" && (
+						<>
+							<h3>Total {money(sum)}</h3>
+							{sum > 0 &&
+								button("Demo checkout", () => {
+									update([0, 0, 0]);
+									go("done");
+								})}{" "}
+							{button("Browse catalog", () => go("shop"))}
+						</>
+					)}{" "}
+					{button(playing ? "Return to world" : "Back home", back)}
+				</main>
+			)}
+		</>
+	);
+}
+const root = document.getElementById("root");
+if (root) createRoot(root).render(<App />);

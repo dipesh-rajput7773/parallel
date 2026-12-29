@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 560">
+<defs>
+<g id="arch"><path fill="#9f392a" d="M0 180V55Q0 25 40 0Q80 25 80 55V180"/><path fill="#254842" d="M8 180V65Q8 36 40 14Q72 36 72 65V180"/><path fill="#132f31" d="M30 180V85Q30 55 65 46L72 65V180"/></g>
+<pattern id="trim" width="28" height="20" patternUnits="userSpaceOnUse"><path fill="#ffd090" d="M0 10 14 0 28 10 14 20Z"/></pattern>
+<g id="tower"><path fill="#bc4630" d="M0 200V45Q0 20 40 0Q80 20 80 45V200"/><path fill="#ed8550" d="M0 45Q0 20 40 0Q20 19 20 45"/><path fill="#ffbe74" d="M-10 45H90L80 55H0"/><use href="#arch" transform="translate(15 65) scale(.62)"/></g>
+</defs>
+<rect width="500" height="560" fill="#84c4c1"/><circle cx="302" cy="134" r="78" fill="#fff0b4"/>
+<path fill="#568f84" d="M0 200L110 165 290 250 425 150 500 190V500H0"/>
+<use href="#tower" x="60" y="130"/><use href="#tower" x="360" y="130"/><use href="#tower" transform="translate(178 85) scale(1.8)"/>
+<path fill="#e57146" d="M0 270H500V450H0"/><path fill="url(#trim)" d="M0 280H500V300H0"/>
+<use href="#arch" x="0" y="310"/><use href="#arch" x="105" y="310"/><use href="#arch" x="210" y="310"/><use href="#arch" x="315" y="310"/><use href="#arch" x="420" y="310"/>
+<path fill="#ffb86b" d="M0 445H500V560H0"/><path fill="#df744b" d="M0 451H230L85 560H0M500 451H350L490 560H500"/>
+<path fill="#ffdc92" d="M0 262H500V274H0M0 433H500V445H0"/>
+<path fill="#163e3a" d="M0 160Q80 140 101 244Q58 221 37 196Q96 253 68 347Q22 303 25 237L9 473H0M500 226Q386 187 353 305Q411 265 451 266Q393 302 398 396Q455 360 470 288L488 495H500"/>
+</svg>
