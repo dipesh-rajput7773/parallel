@@ -57,8 +57,17 @@ function Game({ shop }: { shop: () => void }) {
 	);
 }
 function App() {
+	const [plaza, change] = useState(
+		/^#plaza-([1-9]|1[0-9]|20)$/.test(location.hash)
+			? Number(location.hash.slice(7))
+			: 1,
+	);
 	const [page, go] = useState(
-			/^#[a-f0-9-]{36}$/.test(location.hash) ? "meet" : "home",
+			/^#plaza-([1-9]|1[0-9]|20)$/.test(location.hash)
+				? "plaza"
+				: /^#[a-f0-9-]{36}$/.test(location.hash)
+					? "meet"
+					: "home",
 		),
 		[q, update] = useState([0, 0, 0]),
 		[low, quality] = useState(guest.low);
@@ -79,10 +88,12 @@ function App() {
 			<header>
 				<strong>✳ Parallel World</strong>
 				<nav>
-					{page !== "meet" &&
+					{page !== "plaza" &&
+						page !== "meet" &&
 						page !== "shop" &&
 						button("Catalog", () => go("shop"))}
-					{page !== "meet" &&
+					{page !== "plaza" &&
+						page !== "meet" &&
 						button(`Bag (${q.reduce((a, b) => a + b, 0)})`, () => go("bag"))}
 					{page !== "home" &&
 						button("Exit", () => {
@@ -108,6 +119,7 @@ function App() {
 							Meet up to three friends at Sky Café. Share chai, plant flowers
 							and travel together.
 						</p>
+						{button("Join World Plaza", () => go("plaza"))}{" "}
 						{button("Meet at Sky Café", () => go("meet"))}{" "}
 						{button("Drive the city  →", () => go("city"))}{" "}
 						{button("Play as guest · Bazaar", () => {
@@ -140,8 +152,11 @@ function App() {
 				</main>
 			)}
 			{page === "game" && <Game shop={() => go("shop")} />}
+			{page === "plaza" && (
+				<Meet key={plaza} low={low} plaza={plaza} change={change} />
+			)}
 			{page === "meet" && <Meet low={low} />}
-			{page === "city" && <Drive low={low} />}
+			{page === "city" && <Drive low={low} meet={() => go("plaza")} />}
 			{["shop", "bag", "done"].includes(page) && (
 				<main>
 					<small>ROSE BAZAAR　 /　 SIMULATED LISTINGS</small>

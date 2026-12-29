@@ -1,3 +1,4 @@
+import { Phone } from "./Phone";
 import { useEffect, useState, useRef } from "react";
 import type { Hud } from "./city";
 import {
@@ -6,7 +7,7 @@ import {
 	stops,
 	home,
 } from "../../packages/contracts/city.ts";
-export function Drive({ low }: { low: boolean }) {
+export function Drive({ low, meet }: { low: boolean; meet: () => void }) {
 	const canvas = useRef<HTMLCanvasElement>(null);
 	const [hud, show] = useState<Hud>(),
 		[brand, open] = useState(-1),
@@ -52,6 +53,7 @@ export function Drive({ low }: { low: boolean }) {
 			<canvas aria-label="City drive" ref={canvas} />
 			{hud ? (
 				<>
+					<Phone canvas={canvas} hud={hud} meet={meet} />
 					<div className="mission">
 						<b>{hud.place}</b>
 						<br />

@@ -7,6 +7,12 @@ npm ci
 npm run dev
 ```
 
+## World Plaza
+
+Choose **Join World Plaza** to meet other guests on this server without an invite. Select the same numbered plaza and landmark to see each other. The prototype offers 20 plaza choices with 12 slots apiece. These are configuration limits, not measured capacity. The current preview is local. The trusted network instructions below also apply to plazas. Private Sky Café links still have four places.
+
+Use Hide to stop seeing a guest and exchanging gifts with them for this visit. This hides a temporary slot in both directions. It is not an account ban. Names are assigned automatically. There is no public chat or voice. Public hosting, moderation, durable identity and load testing remain open. Single-player pedestrians do not appear in guest counts.
+
 ## Sky Café
 
 Choose **Meet at Sky Café** and open **Invite friends**. Paste the private link into a second browser to try a two-person visit. Anyone with the link can join up to a total of four guests. Keep links private. The default loopback server only works on this machine.
@@ -23,6 +29,7 @@ Choose **Drive the city** for the experimental single-player mode. The fictional
 
 | Input | Action |
 | --- | --- |
+| P or Phone | Pause and open Routes, Garage, Camera, Home, World Plaza or Pairs |
 | WASD or arrows, Space | Drive or walk, brake |
 | Mouse drag, F | Look around, enter or leave a car |
 | M, R | Switch between the six-gate circuit and five-stop courier run, restart |
@@ -30,7 +37,7 @@ Choose **Drive the city** for the experimental single-player mode. The fictional
 | E | Inspect the nearby unofficial brand concept |
 | H, U | Enter or leave the home, switch between lounge and bedroom |
 
-The courier route visits the four numbered stores in order and finishes at H. Approach each marker to register a visit. Fast travel is disabled during a run. City runs and personal bests last until you leave the scene. Brand names identify independent concept displays only. No brand participation or sales are implied.
+The courier route visits the four numbered stores in order and finishes at H. Approach each marker to register a visit. Number shortcuts are disabled during a run. The phone's Home shortcut resets the route. Entering World Plaza ends the solo drive. City runs, paint and personal bests last until you leave the scene. The phone camera saves the rendered game view locally. Pairs is an untimed matching game. Brand names identify independent concept displays only. No brand participation or sales are implied.
 
 Select **Play as guest · Bazaar** for the separate shopping demo. Hold W toward the central teal awning. Walk through the opening or select Enter shop near it. Exit returns home where you can reset the Bazaar position and graphics preferences. The catalog works without 3D. The bag lasts for this page session. All listings and checkout actions are fictional.
 

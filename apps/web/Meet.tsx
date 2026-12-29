@@ -10,7 +10,15 @@ const uuid = () =>
 	Array.from(crypto.getRandomValues(new Uint8Array(18)), (n) =>
 		n.toString(16).padStart(2, "0"),
 	).join("");
-export function Meet({ low }: { low: boolean }) {
+export function Meet({
+	low,
+	plaza = 0,
+	change,
+}: {
+	low: boolean;
+	plaza?: number;
+	change?: (id: number) => void;
+}) {
 	const canvas = useRef<HTMLCanvasElement>(null);
 	const queue = useRef<Action[]>([]);
 	const [tea, shared] = useState(false),
@@ -22,7 +30,7 @@ export function Meet({ low }: { low: boolean }) {
 		[item, choose] = useState(0),
 		[rendered, ready] = useState(false),
 		[failed, fail] = useState(false);
-	const [code] = useState(() => location.hash.slice(1) || uuid());
+	const [code] = useState(() => (plaza ? `plaza-${plaza}` : (/^#[a-f0-9-]{36}$/.test(location.hash) ? location.hash.slice(1) : uuid())));
 	const url = `${location.origin + location.pathname}#${code}`;
 	useEffect(() => {
 		let live = true,
@@ -35,7 +43,7 @@ export function Meet({ low }: { low: boolean }) {
 		import("./terrace")
 			.then(({ terrace }) => {
 				if (live && canvas.current) {
-					scene = terrace(canvas.current, low);
+					scene = terrace(canvas.current, low, !!plaza);
 					if (latest) scene.update(latest);
 					ready(true);
 				}
@@ -87,7 +95,7 @@ export function Meet({ low }: { low: boolean }) {
 				}
 			} catch {
 				if (live) {
-					queue.current.length=0;
+					queue.current.length = 0;
 					keys.clear();
 					msg("Connection lost · reconnecting");
 					latest = undefined;
@@ -125,7 +133,7 @@ export function Meet({ low }: { low: boolean }) {
 			window.removeEventListener("pagehide", leave);
 			history.replaceState(null, "", location.pathname);
 		};
-	}, [low, code]);
+	}, [low, code, plaza]);
 	const me = view?.people.find((p) => p.id === view.me);
 	function act(type: Action["type"], to?: number) {
 		if (queue.current.length < 3) queue.current.push({ type, to, item });
@@ -171,8 +179,32 @@ export function Meet({ low }: { low: boolean }) {
 				</div>
 			</div>
 			<section>
-				<small>PRIVATE ROOM　 /　 {view?.people.length ?? 0} OF 4</small>
-				<h2>Sky Café</h2>
+				<small>
+					{plaza ? "PUBLIC PLAZA" : "PRIVATE ROOM"}　 /　{" "}
+					{view?.people.length ?? 0} OF {plaza ? names.length : 4}
+				</small>
+				<h2>{plaza ? "World Plaza" : "Sky Café"}</h2>
+				{plaza > 0 && (
+					<>
+						<label>
+							Public plaza
+							<select
+								value={plaza}
+								onChange={(e) => change?.(Number(e.target.value))}
+							>
+								{Array.from({ length: 20 }, (_, i) => (
+									<option key={String(i + 1)} value={i + 1}>
+										Plaza {i + 1}
+									</option>
+								))}
+							</select>
+						</label>
+						<p>
+							Anyone on this server can join. Hide a guest to stop interactions
+							for this visit.
+						</p>
+					</>
+				)}
 				<p role="status">{status}</p>
 				{me && view && (
 					<>
@@ -271,6 +303,11 @@ export function Meet({ low }: { low: boolean }) {
 						{view.people.map((p) => (
 							<div key={p.id} className="friend">
 								{names[p.id]} {p.sign} {p.sitting ? "☕" : ""}
+								{p.id !== me.id && (
+									<button type="button" onClick={() => act("block", p.id)}>
+										Hide {names[p.id]}
+									</button>
+								)}
 								{p.id === me.id ? (
 									"(you)"
 								) : p.place === me.place ? (

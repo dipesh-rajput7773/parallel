@@ -1,4 +1,11 @@
-import { names, places, gifts, seat } from "../../packages/contracts/meet.ts";
+import {
+	names,
+	places,
+	gifts,
+	seat,
+	spawn,
+	publicRoom,
+} from "../../packages/contracts/meet.ts";
 const rooms = new Map();
 function prune(now) {
 	for (const [code, room] of rooms) {
@@ -13,12 +20,14 @@ export function handle(
 	now = Date.now(),
 ) {
 	if (
-		!valid(code) ||
+		(!valid(code) && !(typeof code === "string" && publicRoom(code))) ||
 		!valid(token) ||
 		![dx, dz].every((n) => Number.isFinite(n) && Math.abs(n) <= 1)
 	)
 		return { error: "Invalid room or input" };
 	prune(now);
+	const plaza = publicRoom(code);
+	const cap = plaza ? names.length : 4;
 	let room = rooms.get(code);
 	if (action?.type === "leave") {
 		room?.users.delete(token);
@@ -31,20 +40,25 @@ export function handle(
 	}
 	let user = room.users.get(token);
 	if (!user) {
-		if (room.users.size >= 4) return { error: "Room full · up to four guests" };
+		if (room.users.size >= cap)
+			return {
+				error: plaza
+					? "Plaza full · choose another plaza"
+					: "Room full · up to four guests",
+			};
 		const id = names.findIndex(
 			(_, i) => ![...room.users.values()].some((u) => u.p.id === i),
 		);
 		user = {
 			p: {
 				id,
-				x: id * 2 - 3,
-				z: -3,
+				...spawn(id),
 				place: 0,
 				sitting: false,
 				sign: "",
 				received: "",
 			},
+			blocked: new Set(),
 			last: now,
 			until: 0,
 			cool: 0,
@@ -59,23 +73,35 @@ export function handle(
 	if (!p.sitting) {
 		const x = Math.max(-7, Math.min(7, p.x + dx * stride)),
 			z = Math.max(-5, Math.min(6, p.z + dz * stride));
-		if (Math.abs(x) > 2.1 || Math.abs(z) > 1.6) {
+		if (
+			Math.abs(z) > 1.6 ||
+			(plaza ? [0, 5, -5] : [0]).every((t) => Math.abs(x - t) > 2.1)
+		) {
 			p.x = x;
 			p.z = z;
 		}
 	}
 	if (action) {
 		const { type, to, item } = action;
-		if (type === "visit" && Number.isInteger(to) && places[to]) {
+		if (
+			type === "block" &&
+			Number.isInteger(to) &&
+			to !== p.id &&
+			to >= 0 &&
+			to < cap
+		) {
+			user.blocked.add(to);
+			p.received = "";
+			note = "Hidden for this visit.";
+		} else if (type === "visit" && Number.isInteger(to) && places[to]) {
 			Object.assign(p, {
 				place: to,
 				sitting: false,
-				x: p.id * 2 - 3,
-				z: -3,
+				...spawn(p.id),
 				sign: "",
 			});
 		} else if (type === "seat") {
-			Object.assign(p, p.sitting ? { x: p.id * 2 - 3, z: -3 } : seat(p.id));
+			Object.assign(p, p.sitting ? spawn(p.id) : seat(p.id));
 			p.sitting = !p.sitting;
 		} else if (type === "plant") {
 			room.flowers[p.place] |= 1 << p.id;
@@ -85,7 +111,12 @@ export function handle(
 			user.until = now + 3500;
 		} else if (type === "gift" && Number.isInteger(item) && gifts[item]) {
 			const friend = [...room.users.values()].find(
-				(u) => u.p.id === to && u.p.place === p.place && u !== user,
+				(u) =>
+					u.p.id === to &&
+					u.p.place === p.place &&
+					u !== user &&
+					!u.blocked.has(p.id) &&
+					!user.blocked.has(to),
 			);
 			if (!friend) note = "Meet your friend at the same café first.";
 			else if (user.cool > now) note = "Give your friend a moment.";
@@ -98,10 +129,13 @@ export function handle(
 	}
 	return {
 		me: p.id,
-		people: [...room.users.values()].map((u) => ({
-			...u.p,
-			sign: u.until > now ? u.p.sign : "",
-		})),
+		people: [...room.users.values()]
+			.filter((u) => !user.blocked.has(u.p.id) && !u.blocked.has(p.id))
+			.map((u) => ({
+				...u.p,
+				received: u === user ? u.p.received : "",
+				sign: u.until > now ? u.p.sign : "",
+			})),
 		flowers: room.flowers,
 		note,
 	};

@@ -19,6 +19,16 @@ try {
 	await p.getByText(/Drive the city/).click();
 	await p.getByText(/Exit car/).waitFor();
 	await p.locator("canvas").screenshot({ path: "apps/web/dist/drive.jpg" });
+	await p.keyboard.press("p");
+	const click = (name) => p.getByRole("button", { name, exact: true }).click();
+	await click("Pairs");
+	await p.locator(".tiles button").first().click();
+	await click("All apps");
+	await click("Camera");
+	await p.getByText("Save photo").waitFor();
+	await click("All apps");
+	await click("Garage");
+	await p.locator(".paint").first().click();
 	await p.keyboard.press("f");
 	await p.getByText(/F · Drive/).waitFor();
 	await p.keyboard.press("f");
@@ -39,6 +49,14 @@ try {
 		await p.keyboard.press("e");
 		await p.getByText("Back to city").click();
 	}
+	await p.keyboard.press("p");
+	await click("World Plaza");
+	await click("Join public plaza");
+	await p.getByText(/1 OF 12/).waitFor();
+	await p.getByRole("combobox", { name: /Public plaza/ }).selectOption("2");
+	await p.waitForURL(/#plaza-2/);
+	await click("Sit for chai");
+	await click("Stand up");
 	console.log("Driving, checkpoint, car exit and mission switch passed");
 } finally {
 	await browser?.close();

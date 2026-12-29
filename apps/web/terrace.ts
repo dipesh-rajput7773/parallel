@@ -1,11 +1,17 @@
+import { human } from "./models";
 import * as B from "babylonjs";
 import {
 	colors,
 	names,
 	seat,
+	table,
 	type View,
 } from "../../packages/contracts/meet.ts";
-export function terrace(canvas: HTMLCanvasElement, low: boolean) {
+export function terrace(
+	canvas: HTMLCanvasElement,
+	low: boolean,
+	publicMode = false,
+) {
 	const engine = new B.Engine(canvas, true, { preserveDrawingBuffer: true });
 	engine.setHardwareScalingLevel(low ? 1.6 : 1);
 	const scene = new B.Scene(engine),
@@ -100,16 +106,24 @@ export function terrace(canvas: HTMLCanvasElement, low: boolean) {
 				2,
 			);
 	}
-	part(0, 0.54, 0, 0.44, 1, 0.44, wood, deck, 1);
-	part(0, 1.03, 0, 2, 0.16, 3.3, cream);
-	const flowers = names.map((_, i) => {
-		const { x, z } = seat(i);
-		part(x, 0.46, z, 0.82, 0.9, 0.85, teal);
-		part(x * 1.22, 0.91, z, 0.15, 0.92, 0.85, teal);
-		part(0.44 * x, 1.25, z, 0.24, 0.28, 0.24, rose, deck, 1);
-		part(0.44 * x, 1.39, z, 0.2, 0.01, 0.2, wood, deck, 1);
+	const slots = names.slice(0, publicMode ? 12 : 4);
+	for (const a of publicMode ? [0, 5, -5] : [0]) {
+		part(a, 0.36, 0, 0.44, 0.72, 0.44, wood, deck, 1);
+		part(a, 0.74, 0, 2, 0.1, 3.3, cream);
+	}
+	const flowers = slots.map((_, i) => {
+		const { x, z } = seat(i),
+			dir = i % 2 ? 1 : -1;
+		part(x, 0.22, z, 0.82, 0.44, 0.85, teal);
+		part(x + dir * 0.34, 0.65, z, 0.15, 0.75, 0.85, teal);
+		part(table(i) + dir * 0.68, 0.88, z, 0.16, 0.18, 0.16, rose, deck, 1);
+		part(table(i) + dir * 0.68, 0.97, z, 0.14, 0.01, 0.14, wood, deck, 1);
 		const f = node("garden");
-		f.position.set([-5.8,-4.3,4.3,5.8][i], 0, 5.5);
+		f.position.set(
+			publicMode ? (i - 5.5) * 1.17 : [-5.8, -4.3, 4.3, 5.8][i],
+			0,
+			5.5,
+		);
 		part(f.position.x, 0.3, 5.5, 0.8, 0.6, 0.8, peach, deck, 1);
 		part(0, 0.66, 0, 0.08, 1.3, 0.08, teal, f);
 		for (let j = 0; j < 6; j++)
@@ -214,24 +228,15 @@ export function terrace(canvas: HTMLCanvasElement, low: boolean) {
 			if (merged) merged.parent = root;
 		}
 	}
-	const guests = names.map((name, i) => {
-		const root = node(name);
-		part(0, 1.1, 0, 0.79, 0.96, 0.57, colors[i], root, 1);
-		part(0, 1.8, 0, 0.68, 0.68, 0.67, "#b76d49", root, 2);
-		part(0, 2, 0, 0.72, 0.44, 0.74, ink, root, 2);
-		for (const s of [-1, 1])
-			part(0.14 * s, 1.78, -0.32, 0.07, 0.08, 0.07, ink, root, 2);
-		const limbs = [-1, 1].map((s) => {
-			part(0.17 * s, 0.4, 0, 0.28, 0.8, 0.3, ink, root);
-			return part(0.43 * s, 1.1, 0, 0.22, 0.75, 0.26, colors[i], root, 1);
-		});
+	const guests = slots.map((name, i) => {
+		const { root, pose } = human(scene, colors[i], i);
 		const badge = B.MeshBuilder.CreatePlane(
 			name,
 			{ width: 2.3, height: 0.56 },
 			scene,
 		);
 		badge.parent = root;
-		badge.position.y = 2.6;
+		badge.position.y = 2.25;
 		badge.billboardMode = B.Mesh.BILLBOARDMODE_ALL;
 		const tex = new B.DynamicTexture(
 			name,
@@ -243,7 +248,7 @@ export function terrace(canvas: HTMLCanvasElement, low: boolean) {
 		mat.emissiveTexture = tex;
 		mat.disableLighting = true;
 		badge.material = mat;
-		return { root, limbs, tex, label: "" };
+		return { root, pose, tex, label: "" };
 	});
 	let view: View | undefined,
 		angle = 0;
@@ -287,11 +292,18 @@ export function terrace(canvas: HTMLCanvasElement, low: boolean) {
 			}
 			g.root.position = B.Vector3.Lerp(
 				g.root.position,
-				new V(p.x, p.sitting ? 0.28 : 0, p.z),
+				new V(p.x, 0, p.z),
 				Math.min(1, engine.getDeltaTime() / 90),
 			);
-			g.root.rotation.y = p.sitting ? (Math.sign(p.x) * Math.PI) / 2 : 0;
-			g.limbs[1].rotation.z = p.sign ? 2.4 : 0;
+			const dx = p.x - g.root.position.x,
+				dz = p.z - g.root.position.z;
+			const moving = Math.hypot(dx, dz) > 0.04 && !p.sitting;
+			g.root.rotation.y = p.sitting
+				? ((i % 2 ? -1 : 1) * Math.PI) / 2
+				: moving
+					? Math.atan2(dx, dz)
+					: Math.PI;
+			g.pose(moving, p.sitting, !!p.sign);
 		});
 		const wide = Math.max(1, 1.3 / engine.getAspectRatio(camera));
 		camera.position.set(

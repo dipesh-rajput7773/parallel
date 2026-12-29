@@ -6,8 +6,8 @@
     "dev": "vite apps/web",
     "build": "vite build apps/web",
     "test": "node --test tests/*.test.ts",
-    "check": "tsc && biome lint apps/web/main.tsx apps/web/Drive.tsx apps/web/city.ts apps/web/world.ts apps/web/Meet.tsx apps/web/terrace.ts apps/game-server apps/web/vite.config.mjs packages/contracts tests && npm test && npm run build",
-    "smoke": "node tests/smoke.mjs && node tests/city.mjs && node tests/meet.mjs",
+    "check": "tsc && biome lint apps/web/models.ts apps/web/Phone.tsx apps/web/main.tsx apps/web/Drive.tsx apps/web/city.ts apps/web/world.ts apps/web/Meet.tsx apps/web/terrace.ts apps/game-server apps/web/vite.config.mjs packages/contracts tests && npm test && npm run build",
+    "smoke": "node tests/smoke.mjs && node tests/city.mjs && node tests/meet.mjs && node tests/plaza.mjs",
     "preview": "vite preview apps/web --host 127.0.0.1"
   },
   "dependencies": {

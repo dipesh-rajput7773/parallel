@@ -1,5 +1,31 @@
-export const names = ["Amber", "Sky", "Jade", "Rose"];
-export const colors = ["#ffad42", "#55aaff", "#2dc995", "#ef7195"];
+export const names = [
+	"Amber",
+	"Sky",
+	"Jade",
+	"Rose",
+	"Ash",
+	"Lime",
+	"Iris",
+	"Dawn",
+	"Leo",
+	"Rio",
+	"Noor",
+	"Kai",
+];
+export const colors = [
+	"#ffad42",
+	"#55aaff",
+	"#2dc995",
+	"#ef7195",
+	"#cbd6df",
+	"#92c946",
+	"#b890fa",
+	"#fb915d",
+	"#ecca45",
+	"#40cdd2",
+	"#ee7a64",
+	"#a39aff",
+];
 export const places = [
 	"Hawa Mahal · Jaipur",
 	"India Gate · Delhi",
@@ -23,10 +49,16 @@ export type View = {
 	note: string;
 };
 export type Action = {
-	type: "visit" | "seat" | "wave" | "plant" | "gift" | "leave";
+	type: "visit" | "seat" | "wave" | "plant" | "gift" | "leave" | "block";
 	to?: number;
 	item?: number;
 };
 export function seat(id: number) {
-	return { x: id % 2 ? 1.55 : -1.55, z: id < 2 ? -1 : 1 };
+	return { x: table(id) + (id % 2 ? 1.55 : -1.55), z: id % 4 < 2 ? -1 : 1 };
 }
+export const table = (id: number) => [0, -5, 5][Math.floor(id / 4)];
+export const spawn = (id: number) => ({
+	x: (id % 4) * 2 - 3,
+	z: [-3, 3, 4.5][Math.floor(id / 4)],
+});
+export const publicRoom = (s: string) => /^plaza-([1-9]|1[0-9]|20)$/.test(s);

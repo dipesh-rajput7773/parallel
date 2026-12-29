@@ -26,3 +26,24 @@ test("private rooms, movement, seat, gifts, capacity, leaving and timeout", () =
 	);
 	assert.equal(send(0, 23000).people.length, 1);
 });
+test("12 public seats, overflow, switching plazas, hiding and gift isolation", () => {
+	const tokens = Array.from({ length: 13 }, () => crypto.randomUUID());
+	const send = (id, now, action, code = "plaza-1") =>
+		handle({ code, token: tokens[id], action }, now);
+	const occupied = new Set();
+	for (let i = 0; i < 12; i++) {
+		const v = send(i, 30000, { type: "seat" });
+		const { x, z } = v.people[i];
+		occupied.add([x, z].join());
+	}
+	assert.equal(occupied.size, 12);
+	assert.ok(send(12, 30100).error);
+	assert.equal(send(12, 30100, null, "plaza-2").people.length, 1);
+	assert.equal(send(0, 30200, { type: "block", to: 10 }).people.length, 11);
+	assert.equal(
+		send(10, 30400, { type: "gift", to: 0, item: 0 }).people.length,
+		11,
+	);
+	assert.equal(send(0, 30800).people[0].received, "");
+	assert.ok(send(0, 31000, null, "plaza-21").error);
+});

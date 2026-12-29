@@ -1,0 +1,100 @@
+.openPhone {
+	position: absolute;
+	bottom: 24px;
+	right: 24px;
+	background: #142335ef;
+	color: #7bffdb;
+	border: 1px solid #88cec1;
+}
+.phone {
+	margin: auto 4% auto auto;
+	width: min(340px, 92vw);
+	height: min(570px, 90dvh);
+	padding: 22px;
+	border: 7px solid #0b111b;
+	border-radius: 40px;
+	background:
+		radial-gradient(ellipse at 100% 100%, #237d79, transparent 68%),
+		linear-gradient(150deg, #334575, #101833 60%);
+	color: white;
+	box-shadow: 0 20px 60px #0007;
+}
+.phone .status {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+}
+.phone button {
+	background: #ffffff1a;
+	font-size: 14px;
+	padding: 12px;
+}
+.phone button:hover {
+	background: #337682;
+}
+.phone h3 {
+	font: 600 30px system-ui;
+	letter-spacing: -1px;
+}
+.phone .apps,
+.tiles {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 12px;
+}
+.phone .apps button {
+	padding: 0;
+	background: none;
+	font-size: 12px;
+}
+.phone .apps span {
+	display: grid;
+	place-items: center;
+	border-radius: 19px;
+	font-size: 30px;
+	margin: 8px auto;
+	width: 64px;
+	height: 64px;
+	background: linear-gradient(145deg, #fd9263, #d74756);
+}
+.phone .apps button:nth-child(even) span {
+	background: linear-gradient(145deg, #74c1fb, #4053dd);
+}
+.phone .apps button:nth-child(3n) span {
+	background: linear-gradient(145deg, #50eac8, #069578);
+}
+.phone .backApps {
+	display: block;
+	margin: 24px auto;
+}
+.phone img {
+	width: 100%;
+	border-radius: 15px;
+}
+.phone a {
+	display: block;
+	color: white;
+	padding: 12px;
+}
+.phone .paint {
+	width: 56px;
+	height: 56px;
+	border: 2px solid #ffffff66;
+	margin: 8px;
+}
+.tiles {
+	grid-template-columns: repeat(4, 1fr);
+	margin-bottom: 18px;
+}
+.tiles button {
+	font-size: 20px;
+}
+.tiles button:disabled {
+	color: #78ffcf;
+}
+@media (max-width: 830px) {
+	.openPhone {
+		bottom: 140px;
+		right: 12px;
+	}
+}

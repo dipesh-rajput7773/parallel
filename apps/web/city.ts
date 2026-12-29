@@ -1,3 +1,4 @@
+import { human, coupe } from "./models";
 import * as B from "babylonjs";
 import {
 	brands,
@@ -19,6 +20,7 @@ export type Hud = {
 	target: number[];
 	angle: number;
 	inside: number;
+	car: number;
 };
 export function city(
 	canvas: HTMLCanvasElement,
@@ -26,7 +28,7 @@ export function city(
 	show: (h: Hud) => void,
 	open: (i: number) => void,
 ) {
-	const engine = new B.Engine(canvas, true),
+	const engine = new B.Engine(canvas, true, { preserveDrawingBuffer: true }),
 		scene = new B.Scene(engine),
 		V = B.Vector3;
 	const camera = new B.FreeCamera("chase", new V(), scene);
@@ -256,78 +258,15 @@ export function city(
 				box(a, height + 2, b, 0.22, 5, 0.22, ink);
 			}
 		}
-	function vehicle(color: string) {
-		const root = new B.TransformNode("coupe", scene);
-		const part = (
-			x: number,
-			y: number,
-			z: number,
-			w: number,
-			h: number,
-			d: number,
-			c: string,
-		) => box(x, y, z, w, h, d, c, root);
-		part(0, 0.07, 0, 2.23, 0.055, 4.55, "#222838");
-		part(0, 0.51, 0, 2.03, 0.56, 4.4, color);
-		part(0, 0.81, 0, 1.95, 0.24, 4.15, color);
-		part(0, 1.08, -0.15, 1.78, 0.65, 1.7, ink);
-		part(0, 1.41, -0.15, 1.72, 0.1, 1.72, color);
-		part(0, 0.64, -2.21, 1.94, 0.26, 0.04, ink);
-		part(0, 0.85, -2.09, 1.66, 0.045, 0.1, ink);
-		for (const s of [-1, 1]) {
-			part(0, 1.14, -0.15 + s * 1.12, 1.74, 0.12, 0.81, glass).rotation.x =
-				s * 0.74;
-			part(s * 0.15, 1.47, -0.15, 0.19, 0.02, 1.72, ink);
-			part(s * 0.15, 0.94, -1.78, 0.19, 0.02, 0.55, ink);
-			for (const y of [0.59, 0.69])
-				part(s * 0.62, y, -2.25, 0.56, 0.055, 0.05, "#ff362e");
-			part(s * 0.68, 0.62, 2.22, 0.58, 0.16, 0.06, "#fffaca");
-			part(s * 0.9, 1.12, -0.35, 0.06, 0.6, 0.12, color);
-			part(s * 1.04, 1, 0.83, 0.27, 0.15, 0.24, color);
-			for (const t of [-1, 1]) {
-				box(
-					s * 0.95,
-					0.42,
-					t * 1.37,
-					0.84,
-					0.29,
-					0.84,
-					"#111623",
-					root,
-					true,
-				).rotation.z = Math.PI / 2;
-				box(
-					s * 1.11,
-					0.42,
-					t * 1.37,
-					0.49,
-					0.03,
-					0.49,
-					white,
-					root,
-					true,
-				).rotation.z = Math.PI / 2;
-			}
-		}
-		part(0, 0.54, -2.24, 0.52, 0.21, 0.04, white);
-		part(0, 0.32, -2.23, 1.94, 0.14, 0.08, ink);
-		part(0, 1.05, -1.95, 2, 0.09, 0.38, ink);
-		for (const s of [-1, 1]) part(s * 0.65, 0.94, -1.95, 0.09, 0.24, 0.12, ink);
-		return root;
-	}
-	const cars = [vehicle(red), vehicle("#287df4"), vehicle(gold)];
+	const models = [red, "#287df4", gold].map((c, i) => coupe(scene, c, i));
+	const cars = models.map((m) => m.root);
 	cars[0].position.set(2.8, 0, 0);
 	cars[1].position.set(-3, 0, 0);
 	cars[2].position.set(43, 0, 21);
-	const avatar = new B.TransformNode("player", scene);
-	box(0, 1.06, 0, 0.63, 0.8, 0.44, "#ff7940", avatar);
-	box(0, 1.62, 0, 0.45, 0.52, 0.43, "#ac633f", avatar, true);
-	box(0, 1.84, 0, 0.5, 0.21, 0.51, ink, avatar, true);
-	box(0, 1.1, -0.25, 0.43, 0.56, 0.22, ink, avatar);
-	const legs = [-1, 1].map((s) => {
-		box(0.4 * s, 1, 0, 0.18, 0.74, 0.24, "#ff7940", avatar);
-		return box(0.17 * s, 0.36, 0, 0.26, 0.72, 0.29, ink, avatar);
-	});
+	const { root: avatar, pose } = human(scene, "#ee6831", 0);
+	const walkers = Array.from({ length: low ? 6 : 16 }, (_, i) =>
+		human(scene, ["#3b687f", "#782850", "#e2ae43", "#228878"][i % 4], i),
+	);
 	const room = new B.TransformNode("loft", scene);
 	room.position.y = 120;
 	const furniture = (
@@ -446,6 +385,22 @@ export function city(
 		if (k === "u" && inside) inside = 3 - inside;
 		if (k === "e" && !inside && store() >= 0) open(store());
 	}
+	const phone = (e: Event) => {
+		const value = (e as CustomEvent<string>).detail;
+		if (car >= 0 && /^#[a-f0-9]{6}$/i.test(value))
+			models[car].enamel.diffuseColor = B.Color3.FromHexString(value);
+		if (value === "route") {
+			mission = 1 - mission;
+			step = elapsed = 0;
+		}
+		if (value === "home") {
+			car = -1;
+			inside = 1;
+			x = z = speed = yaw = orbit = 0;
+			step = elapsed = 0;
+		}
+	};
+	canvas.addEventListener("phone", phone);
 	const up = (e: KeyboardEvent) => keys.delete(e.key.toLowerCase());
 	const blur = () => {
 		keys.clear();
@@ -504,8 +459,26 @@ export function city(
 		avatar.setEnabled(!driving);
 		avatar.position.set(x, inside ? 120.1 : 0, z);
 		avatar.rotation.y = yaw;
-		legs[0].rotation.x = f || r ? Math.sin(clock * 11) * 0.52 : 0;
-		legs[1].rotation.x = -legs[0].rotation.x;
+		pose(!!(f || r));
+		if (driving)
+			for (const wheel of models[car].wheels)
+				wheel.rotation.x += (speed * dt) / 0.39;
+		walkers.forEach(({ root, pose }, i) => {
+			const side = i % 2 ? 1 : -1;
+			const lane = (Math.floor(i / 4) % 2 ? 40 : 0) * (i % 4 < 2 ? 1 : -1);
+			const phase =
+				(clock * (0.12 + (i % 3) * 0.015) + i * 2.7) % (Math.PI * 2);
+			const a = lane + side * 6.65,
+				b = (i % 4 < 2 ? 20 : -20) + 10 * Math.sin(phase);
+			const horizontal = i >= 8;
+			root.position.set(horizontal ? b : a, 0.19, horizontal ? a : b);
+			root.rotation.y =
+				(horizontal ? Math.PI / 2 : 0) + (Math.cos(phase) > 0 ? 0 : Math.PI);
+			const visible =
+				!inside && Math.hypot(root.position.x - x, root.position.z - z) < 43;
+			root.setEnabled(visible);
+			if (visible) pose(Math.abs(Math.cos(phase)) > 0.08);
+		});
 		room.setEnabled(!!inside);
 		for (const mesh of lounge) mesh.setEnabled(inside === 1);
 		for (const mesh of bedroom) mesh.setEnabled(inside === 2);
@@ -551,6 +524,7 @@ export function city(
 				z,
 				angle,
 				inside,
+				car,
 				target,
 				place: inside ? `Home / floor ${inside}` : districts[district(x, z)],
 				speed: Math.round(Math.abs(speed) * 3.6),
@@ -578,6 +552,7 @@ export function city(
 		window.removeEventListener("keyup", up);
 		window.removeEventListener("blur", blur);
 		window.removeEventListener("resize", resize);
+		canvas.removeEventListener("phone", phone);
 		engine.dispose();
 	};
 }
