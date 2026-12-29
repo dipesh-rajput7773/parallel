@@ -6,8 +6,8 @@
     "dev": "vite apps/web",
     "build": "vite build apps/web",
     "test": "node --test tests/*.test.ts",
-    "check": "tsc && biome lint apps/web/main.tsx apps/web/world.ts packages/contracts tests && npm test && npm run build",
-    "smoke": "node tests/smoke.mjs"
+    "check": "tsc && biome lint apps/web/main.tsx apps/web/Drive.tsx apps/web/city.ts apps/web/world.ts packages/contracts tests && npm test && npm run build",
+    "smoke": "node tests/smoke.mjs && node tests/city.mjs"
   },
   "dependencies": {
     "@biomejs/biome": "^2.6.12",

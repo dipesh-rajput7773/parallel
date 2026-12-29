@@ -1,0 +1,156 @@
+import { useEffect, useState, useRef } from "react";
+import type { Hud } from "./city";
+import {
+	brands,
+	displays,
+	stops,
+	home,
+} from "../../packages/contracts/city.ts";
+export function Drive({ low }: { low: boolean }) {
+	const canvas = useRef<HTMLCanvasElement>(null);
+	const [hud, show] = useState<Hud>(),
+		[brand, open] = useState(-1),
+		[failed, fail] = useState(false);
+	const dialog = useRef<HTMLDialogElement>(null);
+	useEffect(() => {
+		let live = true,
+			stop: (() => void) | undefined;
+		import("./city")
+			.then(({ city }) => {
+				if (live && canvas.current)
+					stop = city(canvas.current, low, show, (i) => {
+						open(i);
+						dialog.current?.showModal();
+						window.dispatchEvent(new Event("blur"));
+					});
+			})
+			.catch((e) => {
+				console.error(e);
+				if (live) fail(true);
+			});
+		return () => {
+			live = false;
+			stop?.();
+		};
+	}, [low]);
+	function pin([x, z]: number[], name: string, angle = 0) {
+		return (
+			<i
+				key={name}
+				style={{
+					left: `${50 + x * 0.61}%`,
+					top: `${50 - z * 0.61}%`,
+					transform: `translate(-50%,-50%) rotate(${angle}rad)`,
+				}}
+			>
+				{name}
+			</i>
+		);
+	}
+	return (
+		<div className="drive">
+			<canvas aria-label="City drive" ref={canvas} />
+			{hud ? (
+				<>
+					<div className="mission">
+						<b>{hud.place}</b>
+						<br />
+						{hud.goal}
+						<br />M · Switch mission　 R · Restart
+					</div>
+					{!hud.inside && (
+						<div className="map">
+							{stops.map((p, i) => pin(p, String(i + 1)))}
+							{pin(home, "H")}
+							{hud.target.length > 0 && pin(hud.target, "◎")}
+							{pin([hud.x, hud.z], "▲", hud.angle)}
+						</div>
+					)}
+					<aside>
+						<b>
+							{hud.speed} km/h　 {hud.action}
+						</b>
+						<br />
+						WASD / arrows · Space brake · Drag camera
+						<br />
+						Before starting or after R · 1–4 showrooms · 5 home
+					</aside>
+				</>
+			) : (
+				<aside>
+					{failed ? "3D unavailable. Open Catalog above." : "Loading city…"}
+				</aside>
+			)}
+			<dialog ref={dialog}>
+				<small>UNOFFICIAL CONCEPT SHOWROOM</small>
+				<h2>{brands[brand]}</h2>
+				<svg
+					viewBox="0 0 360 150"
+					width="100%"
+					aria-label="Original concept illustration"
+					role="img"
+				>
+					<title>Concept illustration</title>
+					<rect width="360" height="150" rx="15" fill="#192437" />
+					{brand === 0 &&
+						Array.from({ length: 9 }, (_, i) => (
+							<path
+								key={String(i * 35)}
+								transform={`translate(${i * 35 + 40} 75)`}
+								d="M0 -62L18 0 0 62 -18 0Z M0 -25L-8 0 0 25 8 0Z"
+								fill={i % 2 ? "#ff7955" : "#ffcb79"}
+							/>
+						))}
+					{brand === 1 && (
+						<g>
+							<path
+								d="M42 99L52 70 99 63 145 33H225L270 65 310 78 317 106H43Z"
+								fill="#63e6d7"
+							/>
+							<path d="M125 62L151 40H218L250 62Z" fill="#192437" />
+							{[102, 255].map((x) => (
+								<circle
+									key={x}
+									cx={x}
+									cy="103"
+									r="21"
+									stroke="white"
+									strokeWidth="5"
+									fill="#192437"
+								/>
+							))}
+						</g>
+					)}
+					{brand === 2 && (
+						<g>
+							<path
+								d="M75 40Q110 80 146 28L210 75 279 90Q303 109 276 112H62Z"
+								fill="#ec6c42"
+							/>
+							<path d="M61 100Q200 120 294 97L285 119H59Z" fill="white" />
+							<path
+								d="M152 52L178 41M161 62L190 51M173 72L202 61"
+								stroke="white"
+								strokeWidth="5"
+							/>
+						</g>
+					)}
+					{brand === 3 && (
+						<g fill="#496eaa" stroke="#ffce87" strokeWidth="2">
+							<path d="M126 13H234L249 136H194L180 62 166 136H111Z" />
+							<path d="M126 28H234M132 33H166V58L149 66 132 58ZM194 33H228V58L211 66 194 58Z" />
+						</g>
+					)}
+				</svg>
+				<h3>{displays[brand]}</h3>
+				<p>
+					Independent design study. No affiliation, products for sale or brand
+					endorsement.
+				</p>
+				<button type="button" onClick={() => dialog.current?.close()}>
+					Back to city
+				</button>
+			</dialog>
+		</div>
+	);
+}

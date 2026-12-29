@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { products, money, total } from "../../packages/contracts/shop.ts";
 import { safe } from "../../packages/contracts/world.ts";
 import "./style.css";
+import { Drive } from "./Drive";
 const key = "rose-v1";
 const initial = { x: 0, z: -4, low: false };
 const guest = { ...initial };
@@ -75,9 +76,7 @@ function App() {
 				<strong>✳ Parallel World</strong>
 				<nav>
 					{page !== "shop" && button("Catalog", () => go("shop"))}
-					{button(`Bag (${q.reduce((a, b) => a + b, 0)})`, () =>
-						go("bag"),
-					)}
+					{button(`Bag (${q.reduce((a, b) => a + b, 0)})`, () => go("bag"))}
 					{page !== "home" &&
 						button("Exit", () => {
 							play(false);
@@ -88,17 +87,18 @@ function App() {
 			{page === "home" && (
 				<main className="hero">
 					<section>
-						<small>JAIPUR INSPIRED　 /　 DISTRICT 01</small>
+						<small>JAIPUR　DELHI　DUBAI　NEW YORK</small>
 						<h1>
-							Rose
+							City
 							<br />
-							Bazaar
+							Drive
 						</h1>
 						<p>
-							Walk the sunlit plaza, step into the pottery shop and explore at
-							your own pace.
+							Race through four districts, run a studio delivery or park up and
+							explore on foot. Find your home at H on the map.
 						</p>
-						{button("Play as guest  →", () => {
+						{button("Drive the city  →", () => go("city"))}{" "}
+						{button("Play as guest · Bazaar", () => {
 							play(true);
 							go("game");
 						})}
@@ -128,6 +128,7 @@ function App() {
 				</main>
 			)}
 			{page === "game" && <Game shop={() => go("shop")} />}
+			{page === "city" && <Drive low={low} />}
 			{["shop", "bag", "done"].includes(page) && (
 				<main>
 					<small>ROSE BAZAAR　 /　 SIMULATED LISTINGS</small>
