@@ -82,7 +82,9 @@ test("residents and cars stand where they can be reached", () => {
 			r.name,
 		);
 		assert.ok(outfits[r.look]);
-		if (r.post) assert.ok(walkable(r.post[0], r.post[1]), r.name);
+		if (r.post)
+			for (const s of [-0.5, 0, 0.5])
+				assert.ok(walkable(r.post[0] + s * (r.beat ?? 0), r.post[1]), r.name);
 	}
 	for (const c of fleet) assert.ok(passable(c.spot[0], c.spot[1], 1.2), c.name);
 });

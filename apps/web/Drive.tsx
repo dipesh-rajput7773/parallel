@@ -1,9 +1,12 @@
-import { Phone } from "./Phone";
-import { useEffect, useState, useRef } from "react";
-import type { Hud, Spot } from "./city";
-import { Meet } from "./Meet";
-import { Talk } from "./Talk";
-import { Garage } from "./Garage";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+	bazaar,
+	brands,
+	displays,
+	home,
+	squares,
+	stops,
+} from "../../packages/contracts/city.ts";
 import {
 	bay,
 	forest,
@@ -11,19 +14,40 @@ import {
 	lake,
 	strip,
 } from "../../packages/contracts/land.ts";
-import { fleet } from "../../packages/contracts/tuning.ts";
+import { mall } from "../../packages/contracts/mall.ts";
 import { residents } from "../../packages/contracts/people.ts";
-import {
-	brands,
-	displays,
-	stops,
-	home,
-	bazaar,
-	squares,
-} from "../../packages/contracts/city.ts";
+import type { Hud, Spot } from "./city";
+import { Garage } from "./Garage";
+import { CityMap } from "./Map";
+import { Meet } from "./Meet";
+import { Phone } from "./Phone";
+import { Talk } from "./Talk";
 export type World = Omit<ReturnType<typeof import("./city").city>, "stop">;
 /** "" roams alone, "private" opens an invite room and a number joins that plaza. */
 export type Room = "" | "private" | number;
+function Meter({
+	name,
+	share,
+	tone,
+}: {
+	name: string;
+	share: number;
+	tone: string;
+}) {
+	return (
+		<span className="meter">
+			{name} {Math.round(share * 100)}%
+			<i>
+				<i
+					style={{
+						width: `${share * 100}%`,
+						background: share < 0.35 ? "#ff6a4d" : tone,
+					}}
+				/>
+			</i>
+		</span>
+	);
+}
 export function Drive({
 	low,
 	room,
@@ -35,7 +59,7 @@ export function Drive({
 	low: boolean;
 	room: Room;
 	join: (room: Room) => void;
-	shop: () => void;
+	shop: (unit: number) => void;
 	saved?: Spot;
 	save: (spot: Spot) => void;
 }) {
@@ -51,6 +75,28 @@ export function Drive({
 		[brand, open] = useState(-1),
 		[failed, fail] = useState(false);
 	const dialog = useRef<HTMLDialogElement>(null);
+	const chart = useRef<HTMLDialogElement>(null);
+	const [charted, spread] = useState(false),
+		[wide, zoom] = useState(false);
+	const unfold = useCallback(() => {
+		if (chart.current?.open) {
+			chart.current.close();
+			return;
+		}
+		if (document.querySelector("dialog[open]") || !canvas.current?.offsetParent)
+			return;
+		if (document.pointerLockElement) document.exitPointerLock();
+		window.dispatchEvent(new Event("blur"));
+		spread(true);
+		chart.current?.showModal();
+	}, []);
+	useEffect(() => {
+		const key = (e: KeyboardEvent) => {
+			if (!e.repeat && !e.ctrlKey && e.key.toLowerCase() === "n") unfold();
+		};
+		window.addEventListener("keydown", key);
+		return () => window.removeEventListener("keydown", key);
+	}, [unfold]);
 	useEffect(() => {
 		let live = true,
 			stop: (() => void) | undefined;
@@ -76,7 +122,7 @@ export function Drive({
 								side.current?.showModal();
 								return;
 							}
-							if (door === "shop") props.current.shop();
+							if (door === "shop") props.current.shop(index);
 							else cafe.current?.showModal();
 						},
 						props.current.saved,
@@ -118,15 +164,41 @@ export function Drive({
 			<canvas aria-label="City drive" ref={canvas} />
 			{hud ? (
 				<>
-					{!room && <Phone canvas={canvas} hud={hud} meet={() => join(1)} />}
+					{!room && (
+						<Phone
+							canvas={canvas}
+							hud={hud}
+							meet={() => join(1)}
+							map={unfold}
+						/>
+					)}
 					<div className="mission">
 						<b>{hud.place}</b>
 						<br />
 						{hud.goal}
 						<br />M · Switch mission　 R · Restart
 					</div>
+					{!room && (
+						<div className="vitals">
+							<b>₹{hud.cash.toLocaleString("en-IN")}</b>
+							<Meter name="Health" share={hud.health} tone="#5fd98a" />
+							{hud.condition >= 0 && (
+								<Meter name={hud.ride} share={hud.condition} tone="#6fb6ff" />
+							)}
+						</div>
+					)}
+					{hud.note && !room && (
+						<p className="news" role="status">
+							{hud.note}
+						</p>
+					)}
 					{!hud.inside && (
-						<div className={far ? "map far" : "map"}>
+						<button
+							type="button"
+							aria-label="Open map"
+							onClick={unfold}
+							className={far ? "map far" : "map"}
+						>
 							{far ? (
 								<>
 									{pin(fort, "⛫")}
@@ -134,6 +206,7 @@ export function Drive({
 									{pin(lake, "≈")}
 									{pin([strip.x, strip.to / 2], "✈")}
 									{pin([bay[0], bay[1] + 20], "⚙")}
+									{pin([mall.x + 40, mall.z], "▣")}
 								</>
 							) : (
 								<>
@@ -145,8 +218,10 @@ export function Drive({
 								</>
 							)}
 							{hud.target.length > 0 && pin(hud.target, "◎")}
+							{hud.mark.length > 0 && pin(hud.mark, "⚑")}
 							{pin([hud.x, hud.z], "▲", hud.angle)}
-						</div>
+							<span className="mapKey">N</span>
+						</button>
 					)}
 					<aside>
 						<b>
@@ -164,29 +239,32 @@ export function Drive({
 							<button
 								type="button"
 								onClick={() =>
-									hud.door === "shop"
-										? shop()
-										: hud.door === "cafe"
-											? cafe.current?.showModal()
-											: world.current?.knockOn()
+									hud.door === "cafe"
+										? cafe.current?.showModal()
+										: world.current?.knockOn()
 								}
 							>
 								{hud.door === "shop"
 									? "Enter shop"
 									: hud.door === "cafe"
 										? "Meet people"
-										: hud.door === "garage"
-											? "Open garage"
-											: `Talk to ${residents[hud.person]?.name ?? "them"}`}
+										: hud.door === "food"
+											? "Order food"
+											: hud.door === "garage"
+												? "Open garage"
+												: `Talk to ${residents[hud.person]?.name ?? "them"}`}
 							</button>
 						)}
 						<span className="hint">
 							{hud.car >= 0
-								? `${fleet[hud.car].name} · WASD to drive · Shift nitro · Space brake · Drag to look`
-								: "WASD to walk · Shift run · Space jump · E talk · Drag to look"}
+								? `${hud.ride} · WASD to drive · Shift nitro · Space handbrake · V camera`
+								: "WASD to walk · Shift run · Space jump · E use · F take a car"}
 							<br />
-							Jump before a run · 1–4 showrooms · 5 home · 6 Bazaar · 7 café · 8
-							fort · 9 garage · 0 forest
+							Click to look with the mouse · N map · P phone · T later in the
+							day
+							<br />
+							Jump to · 1–4 showrooms · 5 home · 6 Bazaar · 7 café · 8 fort · 9
+							garage · 0 forest · G mall
 						</span>
 					</aside>
 				</>
@@ -205,6 +283,25 @@ export function Drive({
 					leave={() => join("")}
 				/>
 			)}
+			<dialog
+				ref={chart}
+				className="chart"
+				aria-label="Map"
+				onClose={() => spread(false)}
+			>
+				{charted && hud && (
+					<CityMap
+						hud={hud}
+						wide={wide}
+						zoom={zoom}
+						pin={(at) => {
+							world.current?.pin(at);
+							show((h) => h && { ...h, mark: at });
+						}}
+						close={() => chart.current?.close()}
+					/>
+				)}
+			</dialog>
 			<dialog
 				ref={side}
 				className="live"

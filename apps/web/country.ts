@@ -1,4 +1,3 @@
-import { workshop } from "./workshop";
 import * as B from "babylonjs";
 import {
 	altitude,
@@ -9,19 +8,22 @@ import {
 	fort,
 	GRID,
 	houses,
-	lake,
 	LIMIT,
+	lake,
 	offRoad,
 	offTrack,
+	RING,
 	ramparts,
 	reach,
-	RING,
 	strip,
 	towers,
 	WATER,
 	wildTrees,
 } from "../../packages/contracts/land.ts";
-import { builder, cutout, material, type Kind, type nursery } from "./realism";
+import { inMall, mall } from "../../packages/contracts/mall.ts";
+import { builder, cutout, type Kind, material, type nursery } from "./realism";
+import { workshop } from "./workshop";
+
 const HALF = 125;
 /** Hills, highways, villages and a fort beyond the last street. */
 export function countryside(
@@ -97,6 +99,7 @@ export function countryside(
 		data.colors = c;
 		data.indices = ix.reverse();
 		data.applyToMesh(mesh);
+		mesh.geometry?.clearCachedData();
 		mesh.receiveShadows = true;
 		mesh.isPickable = false;
 		mesh.freezeWorldMatrix();
@@ -220,6 +223,7 @@ export function countryside(
 		data.colors = c;
 		data.indices = ix;
 		data.applyToMesh(mesh);
+		mesh.geometry?.clearCachedData();
 		mesh.material = mat;
 		mesh.hasVertexAlpha = fade;
 		if (fade) mesh.alphaIndex = 2;
@@ -673,6 +677,8 @@ export function countryside(
 				)
 					continue;
 				if (Math.abs(a - 14) < 17 && Math.abs(b - 128) < 12) continue;
+				if (inMall(a, b, 1.5)) continue;
+				if (Math.abs(a - mall.x + 8) < 9 && Math.abs(b - mall.z) < 16) continue;
 				if (drift(a / 26, b / 26) > 0.66 - r1 * 0.1 || n >= 6000) continue;
 				const h = altitude(a, b);
 				if (h < WATER + 0.3) continue;

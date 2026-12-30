@@ -1,7 +1,8 @@
-import { type Photo, texture } from "./photo";
 import * as B from "babylonjs";
+import { type Photo, texture } from "./photo";
 import "babylonjs-loaders";
 import { outfits } from "../../packages/contracts/avatars.ts";
+
 const pools = new WeakMap<B.Scene, Map<number, Promise<B.AssetContainer>>>();
 let faces: Promise<HTMLImageElement> | undefined;
 function atlas() {
@@ -54,14 +55,18 @@ async function source(scene: B.Scene, id: number, photo?: Photo) {
 			const base = B.Color3.FromInts(r, g, b);
 			skin.albedoColor = base.toLinearSpace();
 			skin.roughness = 0.86;
+			if (custom && photo?.hair)
+				for (const m of pack.materials)
+					if (m instanceof B.PBRMaterial && m.name.startsWith("Hair_"))
+						m.albedoColor = B.Color3.FromHexString(photo.hair).toLinearSpace();
 			const tone = base.toHexString();
 			ctx.fillStyle = tone;
 			ctx.fillRect(0, 0, 1024, 512);
 			// Keep the pupils and lip line aligned with the pack's cylindrical UV layout.
 			// Extend the skin beyond the front UV patch before feathering into the neck.
 			ctx.save();
-			ctx.translate(512, 315);
-			ctx.scale(131, 119);
+			ctx.translate(512, custom ? 306 : 315);
+			custom ? ctx.scale(152, 138) : ctx.scale(131, 119);
 			// Clamp to the outer skin pixels so features never repeat on the forehead or jaw.
 			ctx.drawImage(image, x + 2, y + 2, tile - 4, tile - 4, -1, -1, 2, 2);
 			ctx.drawImage(image, x + 2, y + 2, tile - 4, 2, -1, -1.36, 2, 0.36);
@@ -69,7 +74,7 @@ async function source(scene: B.Scene, id: number, photo?: Photo) {
 			ctx.drawImage(image, x + 2, y + 2, 2, tile - 4, -1.36, -1, 0.36, 2);
 			ctx.drawImage(image, x + tile - 4, y + 2, 2, tile - 4, 1, -1, 0.36, 2);
 			ctx.scale(custom ? 1.08 : 1.32, custom ? 1.12 : 1.34);
-			const fade = ctx.createRadialGradient(0, 0, 0.6, 0, 0, 1);
+			const fade = ctx.createRadialGradient(0, 0, custom ? 0.74 : 0.6, 0, 0, 1);
 			fade.addColorStop(0, `${tone}00`);
 			fade.addColorStop(1, tone);
 			ctx.fillStyle = fade;

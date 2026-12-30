@@ -1,16 +1,19 @@
-import { savePhoto } from "./photo";
-import { Avatar } from "./Avatar";
-import { chooseLook } from "./look";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { products, money, total } from "../../packages/contracts/shop.ts";
+import { money, products, total } from "../../packages/contracts/shop.ts";
+import { Avatar } from "./Avatar";
+import { chooseLook } from "./look";
+import { Market } from "./Market";
+import { savePhoto } from "./photo";
 import "./style.css";
-import { Drive, type Room } from "./Drive";
-import type { Spot } from "./city";
-import { audible, setAudible } from "./sound";
-import { forget } from "./memory";
 import { fleet } from "../../packages/contracts/tuning.ts";
+import type { Spot } from "./city";
+import { Drive, type Room } from "./Drive";
+import { budgets, forgetDetail, plain, remember } from "./detail";
+import { forget } from "./memory";
+import { audible, setAudible } from "./sound";
 import "./meet.css";
+
 const key = "world-v2";
 const guest: { low: boolean; spot?: Spot } = { low: false };
 try {
@@ -37,10 +40,19 @@ function invited(): Room {
 	return /^#[a-f0-9-]{36}$/.test(location.hash) ? "private" : "";
 }
 function App() {
+	const [unit, chooseUnit] = useState(0);
+	function shop(index: number) {
+		if (index < 0) go("shop");
+		else {
+			chooseUnit(index);
+			go("market");
+		}
+	}
 	const [room, join] = useState<Room>(invited);
 	const [page, go] = useState(room ? "world" : "home"),
 		[q, update] = useState([0, 0, 0]),
-		[low, quality] = useState(guest.low);
+		[low, quality] = useState(guest.low),
+		[full, enrich] = useState(() => !plain(guest.low));
 	const [playing, play] = useState(!!room),
 		[loud, hush] = useState(audible);
 	useEffect(() => {
@@ -66,7 +78,9 @@ function App() {
 	}
 	return (
 		<>
-			<header>
+			<header
+				className={page === "home" || (page === "world" && !room) ? "over" : ""}
+			>
 				<strong>✳ Parallel World</strong>
 				<nav>
 					{button(loud ? "Sound on" : "Sound off", () => {
@@ -74,6 +88,7 @@ function App() {
 						hush(!loud);
 					})}
 					{!room && page !== "shop" && button("Catalog", () => go("shop"))}
+					{!room && page !== "market" && button("City shops", () => shop(0))}
 					{!room &&
 						button(`Bag (${q.reduce((a, b) => a + b, 0)})`, () => go("bag"))}
 					{page !== "home" &&
@@ -89,21 +104,17 @@ function App() {
 					<section>
 						<small>JAIPUR　DELHI　DUBAI　NEW YORK</small>
 						<h1>
-							One
+							Parallel
 							<br />
-							City
+							World
 						</h1>
 						<p>
-							One world, four districts. Drive the streets, browse Rose Bazaar,
-							head home to your loft or sit down for chai in a café square.
-						</p>
-						<p>
-							Friends join you on the same map. There is nothing you have to do
-							here.
+							One open city after sunset. Drive, walk, talk to people who
+							remember you, and head for the hills.
 						</p>
 						{button("Enter the world  →", () => enter(""))}{" "}
 						{button("Meet friends", () => enter("private"))}{" "}
-						{button("Choose avatar", () => go("avatar"))}
+						{button("Make my avatar", () => go("avatar"))}
 						<p>
 							<label>
 								<input
@@ -111,11 +122,25 @@ function App() {
 									checked={low}
 									onChange={() => {
 										guest.low = !low;
+										forgetDetail();
+										enrich(!plain(!low));
 										quality(!low);
 										save();
 									}}
 								/>{" "}
 								Low graphics
+							</label>{" "}
+							<label>
+								<input
+									type="checkbox"
+									checked={full}
+									disabled={low}
+									onChange={() => {
+										remember(full ? budgets.length - 1 : 0);
+										enrich(!full);
+									}}
+								/>{" "}
+								Shadows and glow (heavier)
 							</label>{" "}
 							{button("Reset progress", () => {
 								guest.low = false;
@@ -123,6 +148,8 @@ function App() {
 								chooseLook();
 								savePhoto();
 								forget();
+								forgetDetail();
+								enrich(!plain(false));
 								quality(false);
 								try {
 									localStorage.removeItem(key);
@@ -130,17 +157,17 @@ function App() {
 							})}
 						</p>
 					</section>
-					<div className="art" />
 				</main>
 			)}
 			{page === "avatar" && <Avatar back={() => go("home")} />}
+			{page === "market" && <Market initial={unit} back={back} />}
 			{playing && (
 				<div hidden={page !== "world"}>
 					<Drive
 						low={low}
 						room={room}
 						join={join}
-						shop={() => go("shop")}
+						shop={shop}
 						saved={guest.spot}
 						save={(spot) => {
 							guest.spot = spot;

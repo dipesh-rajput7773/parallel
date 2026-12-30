@@ -1,3 +1,4 @@
+import { validCash } from "../../packages/contracts/earn.ts";
 import {
 	type Book,
 	type Happening,
@@ -9,7 +10,9 @@ import {
 	type Mods,
 	validMods,
 } from "../../packages/contracts/tuning.ts";
+
 const people = "people-v1",
+	purse = "cash-v1",
 	garage = "garage-v1";
 function read(key: string): unknown {
 	try {
@@ -23,7 +26,16 @@ function write(key: string, value: unknown) {
 		localStorage.setItem(key, JSON.stringify(value));
 	} catch {}
 }
-let book: Book | undefined, mods: Mods[] | undefined;
+let book: Book | undefined, mods: Mods[] | undefined, money: number | undefined;
+/** Play money, kept on this device only. */
+export function cash() {
+	money ??= validCash(read(purse));
+	return money;
+}
+export function earn(amount: number) {
+	money = validCash(cash() + amount);
+	write(purse, money);
+}
 /** What residents remember. Kept on this device only. */
 export function memories() {
 	book ??= validBook(read(people));
@@ -49,9 +61,11 @@ export function fitted(car: number, next: Mods) {
 	write(garage, mods);
 }
 export function forget() {
-	book = mods = undefined;
+	book = mods = money = undefined;
 	try {
 		localStorage.removeItem(people);
 		localStorage.removeItem(garage);
+		localStorage.removeItem(purse);
+		localStorage.removeItem("aangan-books-1");
 	} catch {}
 }

@@ -1,6 +1,6 @@
-import type { Photo } from "./photo";
 import * as B from "babylonjs";
 import { rig } from "./actors";
+import type { Photo } from "./photo";
 export function studio(
 	canvas: HTMLCanvasElement,
 	id: number,

@@ -1,4 +1,5 @@
 import { validLook } from "../../packages/contracts/avatars.ts";
+
 let current: number | undefined;
 try {
 	const saved = JSON.parse(localStorage.getItem("pw-look") ?? "null");

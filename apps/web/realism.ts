@@ -1,4 +1,5 @@
 import * as B from "babylonjs";
+import { budgets, plain, remember, settled } from "./detail";
 
 export type Palette = {
 	zenith: string;
@@ -109,6 +110,17 @@ const surfaces = {
 			return [worn < 0.3 ? 0.55 : 0.8 + 0.2 * worn, worn];
 		},
 	},
+	/** Kerbs in alternating metre-long blocks of colour and black. */
+	kerb: {
+		metres: 2,
+		bump: 0.25,
+		rough: 0.85,
+		at: (u, v) => {
+			const worn = cloudy(u, v, 8, 81),
+				on = (Math.floor(u * 2 + 0.5) + Math.floor(v * 2 + 0.5)) % 2;
+			return [on ? 0.66 + 0.34 * worn : 0.06 + 0.1 * worn, worn];
+		},
+	},
 	smooth: {
 		metres: 3,
 		bump: 0,
@@ -198,7 +210,8 @@ function windows(scene: B.Scene) {
 		glow = new Uint8Array(SIZE * SIZE * 4);
 	const rooms = Array.from({ length: 64 }, () => ({
 		blind: next() < 0.45 ? 0.15 + next() * 0.6 : 0,
-		lit: next() < 0.14,
+		lit: next() < 0.42,
+		tint: next(),
 		shade: 0.6 + next() * 0.5,
 	}));
 	for (let y = 0; y < SIZE; y++)
@@ -218,7 +231,13 @@ function windows(scene: B.Scene) {
 					: [54 * room.shade, 70 * room.shade, 82 * room.shade];
 			pane.set([...c, 255], i);
 			const l = room.lit && !frame ? (blind ? 0.75 : 0.45 + 0.4 * up) : 0;
-			glow.set([255 * l, 188 * l, 112 * l, 255], i);
+			const tint =
+				room.tint < 0.62
+					? [255, 178, 98]
+					: room.tint < 0.85
+						? [255, 222, 176]
+						: [176, 208, 255];
+			glow.set([...tint.map((v) => v * l), 255], i);
 		}
 	const make = (data: Uint8Array) => {
 		const tex = upload(scene, data, 16);
@@ -310,6 +329,16 @@ export function material(scene: B.Scene, kind: Kind, hex: string) {
 	}
 	map.set(key, m);
 	return m;
+}
+/** Sets how strongly windows and lamps shine, from 0 by day to 1 at night. */
+function shine(scene: B.Scene, night: number) {
+	for (const [key, m] of library.get(scene) ?? []) {
+		if (key.startsWith("glass")) m.emissiveColor.setAll(0.16 + 0.95 * night);
+		else if (key.startsWith("lamp"))
+			B.Color3.FromHexString(key.slice(4))
+				.toLinearSpace()
+				.scaleToRef(1.2 + 1.9 * night, m.emissiveColor);
+	}
 }
 const glazing = new WeakMap<B.Scene, ReturnType<typeof windows>>();
 function windowSet(scene: B.Scene) {
@@ -505,11 +534,12 @@ export function builder(
 		done() {
 			for (const { p, n, i } of outlines.values()) {
 				const data = new B.VertexData();
-				data.positions = p;
-				data.normals = n;
-				data.indices = i;
+				data.positions = new Float32Array(p);
+				data.normals = new Float32Array(n);
+				data.indices = new Uint32Array(i);
 				const mesh = new B.Mesh("silhouette", scene);
 				data.applyToMesh(mesh);
+				mesh.geometry?.clearCachedData();
 				mesh.material = material(scene, "smooth", "#ffffff");
 				mesh.isPickable = false;
 				mesh.isVisible = false;
@@ -523,12 +553,15 @@ export function builder(
 						scene,
 					),
 					data = new B.VertexData();
-				data.positions = g.p;
-				data.normals = g.n;
-				data.uvs = g.uv;
-				data.colors = g.c;
-				data.indices = g.i;
+				data.positions = new Float32Array(g.p);
+				data.normals = new Float32Array(g.n);
+				data.uvs = new Float32Array(g.uv);
+				data.colors = new Float32Array(g.c);
+				data.indices = new Uint32Array(g.i);
 				data.applyToMesh(mesh);
+				// The graphics card has its own copy; keeping ours costs hundreds of MB.
+				mesh.refreshBoundingInfo();
+				mesh.geometry?.clearCachedData();
 				mesh.material = mat;
 				mesh.receiveShadows = true;
 				mesh.isPickable = false;
@@ -879,7 +912,8 @@ precision highp float;
 varying vec3 dir;
 uniform vec3 horizon, ground, toSun, sunColor;
 uniform sampler2D photo;
-uniform float spin, direct;
+uniform float spin, direct, night, dusk;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 void main() {
 	vec3 d = normalize(dir);
 	float up = asin(clamp(d.y, 0., 1.)) / 1.5707963;
@@ -891,6 +925,16 @@ void main() {
 	c = mix(c, other, 1. - smoothstep(12., 30., gap));
 	c = c * 1.15 + 2.2 * pow(c, vec3(5.));
 	c = mix(horizon, c, smoothstep(0., .11, d.y));
+	vec2 grid = vec2(u * 900., up * 230.);
+	vec2 off = fract(grid) - .5;
+	float star = step(.988, hash(floor(grid))) * smoothstep(.3, 0., length(off));
+	float dim = dot(c, vec3(.3, .5, .2));
+	c = mix(c, vec3(.012, .019, .045) + dim * vec3(.03, .036, .06), night);
+	c += star * night * night * .7 * smoothstep(.05, .4, d.y) * (1. - smoothstep(.2, .5, dim));
+	// Evening colour gathers low in the sky, strongest around the sun.
+	float side = .45 + .55 * max(0., dot(normalize(d.xz + .0001), normalize(toSun.xz)));
+	c = mix(c, vec3(.95, .33, .1) * side, dusk * .78 * exp(-max(0., d.y) * 5.5));
+	c = mix(c, c * vec3(.62, .5, .78), dusk * .6 * smoothstep(.12, .6, d.y));
 	float s = max(0., dot(d, toSun));
 	c += sunColor * (pow(s, 9000.) * 60. + pow(s, 700.) * 1.1 + pow(s, 60.) * .28 + pow(s, 7.) * .1);
 	c = mix(ground, c, smoothstep(-.09, 0., d.y));
@@ -990,6 +1034,8 @@ export function atmosphere(
 			"sunColor",
 			"spin",
 			"direct",
+			"night",
+			"dusk",
 		],
 		samplers: ["photo"],
 		needAlphaBlending: true,
@@ -1011,7 +1057,10 @@ export function atmosphere(
 	grade.toneMappingType = B.ImageProcessingConfiguration.TONEMAPPING_ACES;
 	grade.exposure = 1.2;
 	grade.contrast = 1.08;
-	const rich = !low && engine.getCaps().textureHalfFloatRender;
+	let step = settled();
+	const spare = plain(low);
+	let lighten = (_: number) => {};
+	const rich = !spare && engine.getCaps().textureHalfFloatRender;
 	if (rich) {
 		const lens = new B.DefaultRenderingPipeline("lens", true, scene, [camera]);
 		lens.fxaaEnabled = true;
@@ -1034,8 +1083,13 @@ export function atmosphere(
 		shade.normalBias = 0.02;
 		shade.transparencyShadow = false;
 		const map = shade.getShadowMap();
+		// Lighter steps redraw shadows less often. Changing the glow stalls the
+		// game, so that only follows the step this visit started with.
+		lens.bloomEnabled = step < 2;
+		lighten = (n) => {
+			if (map) map.refreshRate = n < 1 ? 2 : n < 3 ? 3 : 4;
+		};
 		if (map) {
-			map.refreshRate = 2;
 			const show = (on: boolean) => () => {
 				for (const m of scene.meshes)
 					if (m.name === "silhouette") m.isVisible = on;
@@ -1074,21 +1128,50 @@ export function atmosphere(
 		}
 	}
 	air.setFloat("direct", rich ? 0 : 1);
-	let slow = 0,
-		wait = 0;
-	const floor = low ? 1.7 : 1;
-	engine.setHardwareScalingLevel(floor);
+	/** Draws no more pixels than the current step allows, whatever the window size. */
+	function fit() {
+		const canvas = engine.getRenderingCanvas();
+		if (!canvas) return;
+		const area = canvas.clientWidth * canvas.clientHeight;
+		const level = Math.max(low ? 1.7 : 1, Math.sqrt(area / budgets[step]));
+		if (area && Math.abs(level - engine.getHardwareScalingLevel()) > 0.01)
+			engine.setHardwareScalingLevel(level);
+	}
+	function detail(next: number) {
+		step = next;
+		lighten(step);
+		fit();
+		// A visit without shadows cannot tell whether they would have been affordable.
+		if (!spare) remember(step);
+	}
+	lighten(step);
+	fit();
+	const sized = engine.onResizeObservable.add(fit);
+	const frames: number[] = [];
+	let spent = 0,
+		warm = 0,
+		quick = 0,
+		limit = 0;
 	const tick = scene.onBeforeRenderObservable.add(() => {
-		const dt = Math.min(0.1, engine.getDeltaTime() / 1000);
-		// Trade resolution for smoothness on slower machines, never below about half.
-		wait += dt;
-		if (engine.getFps() < 38) slow += dt;
-		else slow = Math.max(0, slow - dt * 2);
-		const level = engine.getHardwareScalingLevel();
-		if (wait > 6 && slow > 2.5 && level < 1.9) {
-			engine.setHardwareScalingLevel(Math.min(1.9, level + 0.2));
-			slow = 0;
-			wait = 3;
+		const dt = engine.getDeltaTime() / 1000;
+		// One long pause, such as a hidden tab, says nothing about speed.
+		if (dt > 0.5) return;
+		warm += dt;
+		if (warm < 3) return;
+		frames.push(dt);
+		spent += dt;
+		if (spent < 1.5) return;
+		// The middle frame, so a single stall while loading costs no sharpness.
+		const rate = 1 / frames.sort((a, b) => a - b)[frames.length >> 1];
+		frames.length = spent = 0;
+		quick = rate > 55 ? quick + 1 : 0;
+		if (rate < 40 && step < budgets.length - 1) {
+			// Never climb back to a step that was too slow during this visit.
+			limit = step + 1;
+			detail(Math.min(budgets.length - 1, step + (rate < 25 ? 2 : 1)));
+		} else if (quick >= 12 && step > limit) {
+			quick = 0;
+			detail(step - 1);
 		}
 	});
 	const probes = new Map<Palette, B.RawCubeTexture>();
@@ -1130,7 +1213,12 @@ export function atmosphere(
 					).toLinearSpace();
 				});
 				probes.set(p, real);
-				if (scene.environmentTexture === probe) scene.environmentTexture = real;
+				// Same kind of texture, so the materials need no re-check. The public
+				// setter would start one and hold up loading for about a second.
+				if (scene.environmentTexture === probe)
+					(
+						scene as unknown as { _environmentTexture: B.BaseTexture }
+					)._environmentTexture = real;
 			};
 			img.src = "/scans/sky.webp";
 		}
@@ -1148,28 +1236,63 @@ export function atmosphere(
 	const early = B.Color3.FromHexString("#ffb267").toLinearSpace(),
 		noon = B.Color3.FromHexString("#fff0da").toLinearSpace(),
 		haze = scene.fogColor.clone(),
-		dusk = B.Color3.FromHexString("#cdbfae");
-	/** Places the sun. Share runs from 0, just after sunrise, to 1 at midday. */
+		dim = B.Color3.FromHexString("#cdbfae");
+	const evening = B.Color3.FromHexString("#b98468"),
+		dark = B.Color3.FromHexString("#0c1222"),
+		moon = B.Color3.FromHexString("#9fb8ff").toLinearSpace();
+	/**
+	 * Places the sun. Share runs from 1 at midday through 0 at sunset to -1 at
+	 * midnight. Returns how dark it is, from 0 to 1.
+	 */
 	function daytime(share: number) {
+		const rise = Math.max(0, share),
+			fade = Math.max(0, Math.min(1, (0.14 - share) / 0.5)),
+			night = fade * fade * (3 - 2 * fade),
+			dusk = Math.exp(-(((share + 0.02) / 0.2) ** 2));
 		const up = 0.2 + 0.6 * share,
 			round = 1.12 + 0.75 * share;
-		const to = new B.Vector3(
-			Math.cos(up) * Math.sin(round),
-			Math.sin(up),
-			Math.cos(up) * Math.cos(round),
-		);
-		const warm = B.Color3.Lerp(early, noon, Math.min(1, 0.15 + share * 1.3));
-		air.setVector3("toSun", to);
+		const aim = (height: number, about: number) =>
+			new B.Vector3(
+				Math.cos(height) * Math.sin(about),
+				Math.sin(height),
+				Math.cos(height) * Math.cos(about),
+			);
+		const warm = B.Color3.Lerp(early, noon, Math.min(1, 0.15 + rise * 1.3));
+		air.setVector3("toSun", aim(up, round));
 		air.setColor3("sunColor", warm);
-		sun.direction = to.scale(-1);
-		sun.diffuse = warm;
-		sun.intensity = 5 + 1.4 * share;
-		scene.fogColor = B.Color3.Lerp(dusk, haze, Math.min(1, 0.25 + share));
+		air.setFloat("night", night);
+		air.setFloat("dusk", dusk);
+		if (fade < 1) {
+			// Low light keeps a little height so shadows stay a sensible length.
+			sun.direction = aim(Math.max(0.17, up), round).scale(-1);
+			sun.diffuse = warm;
+			sun.intensity = (5 + 1.4 * rise) * (1 - night) ** 1.4;
+		} else {
+			sun.direction = aim(0.9, 2.4).scale(-1);
+			sun.diffuse = moon;
+			sun.intensity = 0.6 * Math.min(1, (-0.36 - share) / 0.2);
+		}
+		scene.environmentIntensity = palette.skyPower * (1 - 0.76 * night);
+		scene.fogColor = B.Color3.Lerp(
+			B.Color3.Lerp(
+				B.Color3.Lerp(dim, haze, Math.min(1, 0.25 + rise)),
+				evening,
+				dusk * 0.7,
+			),
+			dark,
+			night,
+		);
+		// The public setter re-checks every material on every mesh, which froze the
+		// game for a second or more. The value itself is read again each frame.
+		(grade as unknown as { _exposure: number })._exposure = 1.2 + 0.25 * night;
+		shine(scene, night);
+		return night;
 	}
 	daytime(0.22);
-	scene.onDisposeObservable.addOnce(() =>
-		scene.onBeforeRenderObservable.remove(tick),
-	);
+	scene.onDisposeObservable.addOnce(() => {
+		scene.onBeforeRenderObservable.remove(tick);
+		engine.onResizeObservable.remove(sized);
+	});
 	return { set, rich, sun, daytime };
 }
 

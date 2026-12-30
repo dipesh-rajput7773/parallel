@@ -37,7 +37,10 @@ All files in apps/web/public/scans come from [Poly Haven](https://polyhaven.com)
 
 ## Project art
 
-- apps/web/public/bazaar.svg — vector landing illustration.
+- apps/web/public/bazaar.svg — vector tab icon.
+- apps/web/public/title.webp — landing picture, a screenshot of this game.
+- apps/web/street.ts and mall.ts — original shopfronts, fictional shop names, signs, posters, traffic signals, wires and Aangan Mall.
+- apps/web/effects.ts — procedural smoke and tyre marks.
 - apps/web/bazaar.ts — procedural Rose Bazaar architecture and pottery.
 - apps/web/realism.ts — light, foliage shapes and procedural wood, fabric and paint. Other surfaces use the photo scans above.
 - apps/web/country.ts and packages/contracts/land.ts — original terrain, highways, village houses, fort and woods, textured with the photo scans above.

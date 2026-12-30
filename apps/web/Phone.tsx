@@ -1,12 +1,16 @@
 import {
+	type RefObject,
 	useCallback,
 	useEffect,
 	useRef,
 	useState,
-	type RefObject,
 } from "react";
+import { rewards } from "../../packages/contracts/earn.ts";
+import { goods, listings, title } from "../../packages/contracts/market.ts";
+import { FEE, ledgers, takings } from "../../packages/contracts/trade.ts";
 import type { Hud } from "./city";
 import "./phone.css";
+
 function pairs() {
 	const cards = ["☀", "♣", "✿", "☾", "☀", "♣", "✿", "☾"];
 	for (let i = 7; i > 0; i--) {
@@ -64,14 +68,46 @@ function Memory() {
 		</>
 	);
 }
+function Shops() {
+	const open = listings(),
+		books = ledgers();
+	if (!open.length)
+		return (
+			<p>
+				You have no shop yet. Choose City shops at the top, then Open a demo
+				shop. Residents will buy while you play.
+			</p>
+		);
+	return (
+		<>
+			{open.map((p) => (
+				<p key={p.unit}>
+					<strong>{title(p)}</strong>
+					<br />
+					{goods[p.unit][0]} · {p.stock ? `${p.stock} left` : "Sold out"}
+					<br />
+					{books[p.unit]?.sold ?? 0} sold · earned ₹
+					{(books[p.unit]?.profit ?? 0).toLocaleString("en-IN")} · ₹
+					{takings(p).profit} per sale
+				</p>
+			))}
+			<p>
+				After {FEE * 100}% city commission and costs. Play money, no real
+				orders.
+			</p>
+		</>
+	);
+}
 export function Phone({
 	canvas,
 	hud,
 	meet,
+	map,
 }: {
 	canvas: RefObject<HTMLCanvasElement | null>;
 	hud: Hud;
 	meet: () => void;
+	map: () => void;
 }) {
 	const modal = useRef<HTMLDialogElement>(null);
 	const [app, set] = useState(""),
@@ -122,26 +158,52 @@ export function Phone({
 				<h3>{app || "Parallel"}</h3>
 				{!app && (
 					<div className="apps">
-						{["Routes", "Garage", "Camera", "World Plaza", "Home", "Pairs"].map(
-							(name, i) => (
-								<button
-									key={name}
-									type="button"
-									onClick={() => {
-										set(name);
-										if (name === "Camera")
-											save(canvas.current?.toDataURL("image/jpeg", 0.93) ?? "");
-									}}
-								>
-									<span aria-hidden="true">
-										{["↗", "◆", "◉", "◎", "⌂", "♣"][i]}
-									</span>
-									{name}
-								</button>
-							),
-						)}
+						{[
+							"Map",
+							"Money",
+							"Routes",
+							"Garage",
+							"Camera",
+							"World Plaza",
+							"Home",
+							"Pairs",
+							"My shops",
+						].map((name, i) => (
+							<button
+								key={name}
+								type="button"
+								onClick={() => {
+									if (name === "Map") {
+										modal.current?.close();
+										map();
+										return;
+									}
+									set(name);
+									if (name === "Camera") {
+										canvas.current?.dispatchEvent(new Event("snap"));
+										save(canvas.current?.toDataURL("image/jpeg", 0.93) ?? "");
+									}
+								}}
+							>
+								<span aria-hidden="true">
+									{["▲", "₹", "↗", "◆", "◉", "◎", "⌂", "♣", "▤"][i]}
+								</span>
+								{name}
+							</button>
+						))}
 					</div>
 				)}
+				{app === "Money" && (
+					<>
+						<p className="balance">₹{hud.cash.toLocaleString("en-IN")}</p>
+						<p>Play money for this city. It has no real value.</p>
+						<p>Courier run · ₹{rewards.courier}</p>
+						<p>Midnight circuit · ₹{rewards.circuit}</p>
+						<p>Close pass at speed · ₹{rewards.near}</p>
+						<p>Long drifts pay by length and speed.</p>
+					</>
+				)}
+				{app === "My shops" && <Shops />}
 				{app === "Routes" && (
 					<>
 						<p>

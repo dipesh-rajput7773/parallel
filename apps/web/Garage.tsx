@@ -9,8 +9,9 @@ import {
 	rimPaints,
 	stock,
 } from "../../packages/contracts/tuning.ts";
-import { fittings } from "./memory";
 import type { World } from "./Drive";
+import { fittings } from "./memory";
+
 const labels = {
 	engine: "Engine",
 	nitro: "Nitro",

@@ -1,11 +1,22 @@
 import { useEffect, useRef, useState } from "react";
 import {
+	hairTone,
 	type Photo,
 	type Point,
 	readSelfie,
-	texture,
 	savePhoto,
+	texture,
 } from "./photo";
+
+const shades = [
+	"#17130f",
+	"#3a2417",
+	"#6b4226",
+	"#b98a4e",
+	"#8f8f8f",
+	"#8e2f1f",
+	"#2f4f9e",
+];
 const labels = ["Left eye on screen", "Right eye on screen", "Centre of lips"];
 export function Selfie({
 	photo,
@@ -51,13 +62,14 @@ export function Selfie({
 			if (request !== seq.current) return;
 			show(source);
 			select(0);
-			const next = { image: source, points: detected };
+			const next: Photo = { image: source, points: detected };
 			if (texture(next)) {
+				next.hair = hairTone(next);
 				mark(detected);
 				apply(next);
 				busy(false);
 				edit(false);
-				tell("Face aligned. Check the preview and adjust if needed.");
+				tell("That’s you! Pick clothes below, or change the hair colour.");
 			} else {
 				mark([]);
 				edit(true);
@@ -103,10 +115,10 @@ export function Selfie({
 	}
 	return (
 		<section className="selfie">
-			<strong>Use your own face</strong>
+			<strong>Make an avatar from your photo</strong>
 			<p>
-				Pick your body and hairstyle below. Choose a clear, front-facing photo
-				of yourself, in soft light.
+				One clear, front-facing photo. Your face, skin tone and hair colour are
+				matched for you.
 			</p>
 			<label className="upload">
 				Upload photo
@@ -121,12 +133,28 @@ export function Selfie({
 				/>
 			</label>
 			<p>
-				Only you see your custom face. It stays in this tab until you refresh or
-				remove it. Saved screenshots can include it.
+				Your photo never leaves this device, and only you see this face. It is
+				gone when you refresh.
 			</p>
 			{message && <p aria-live="polite">{message}</p>}
+			{photo && !dirty && (
+				<fieldset className="shades">
+					<legend>Hair colour</legend>
+					{shades.map((hair) => (
+						<button
+							type="button"
+							key={hair}
+							aria-label={`Hair ${hair}`}
+							aria-pressed={photo.hair === hair}
+							style={{ background: hair }}
+							onClick={() => apply({ ...photo, hair })}
+						/>
+					))}
+				</fieldset>
+			)}
 			{image && (
-				<>
+				<details open={dirty || undefined}>
+					<summary>Adjust face position</summary>
 					<div className="alignment">
 						<button
 							type="button"
@@ -172,13 +200,14 @@ export function Selfie({
 							type="button"
 							disabled={loading || points.length !== 3}
 							onClick={() => {
-								const next = { image, points };
+								const next: Photo = { image, points, hair: photo?.hair };
 								if (!texture(next)) {
 									tell(
 										"Mark the left eye, right eye and lips again. Use a larger face if needed.",
 									);
 									return;
 								}
+								next.hair ??= hairTone(next);
 								apply(next);
 								edit(false);
 								busy(false);
@@ -188,7 +217,7 @@ export function Selfie({
 							Update preview
 						</button>
 					)}
-				</>
+				</details>
 			)}
 			{(loading || image) && (
 				<button type="button" className="clearPhoto" onClick={clear}>

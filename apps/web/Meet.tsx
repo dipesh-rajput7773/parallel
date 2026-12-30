@@ -1,13 +1,15 @@
-import { look } from "./look";
 import { type RefObject, useEffect, useRef, useState } from "react";
-import type { World } from "./Drive";
 import {
-	names,
-	gifts,
-	places,
 	type Action,
+	gifts,
+	names,
+	places,
 	type View,
 } from "../../packages/contracts/meet.ts";
+import type { World } from "./Drive";
+import { look } from "./look";
+import { Keepsake } from "./Moment";
+
 const uuid = () =>
 	Array.from(crypto.getRandomValues(new Uint8Array(18)), (n) =>
 		n.toString(16).padStart(2, "0"),
@@ -141,6 +143,7 @@ export function Meet({
 	}
 	function photo() {
 		if (!canvas.current) return;
+		canvas.current.dispatchEvent(new Event("snap"));
 		const a = document.createElement("a");
 		a.href = canvas.current.toDataURL("image/png");
 		a.download = "Parallel-World-Postcard.png";
@@ -285,6 +288,14 @@ export function Meet({
 						</div>
 						<h3>At the café</h3>
 						{me.received && <p>Latest gift · {me.received}</p>}
+						{view.moments.map((m) => (
+							<Keepsake key={m.key} m={m} act={act} />
+						))}
+						<p>
+							Each gift includes a shared card and an optional virtual café
+							date. Save your card before leaving or exchanging another gift
+							with the same person.
+						</p>
 						<label>
 							Free virtual gift
 							<select

@@ -1,0 +1,60 @@
+.market h2 {
+	margin: 14px 0;
+}
+.merch {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 28px;
+	max-width: 960px;
+	margin-bottom: 24px;
+}
+.merch article {
+	background: #f4e4ca;
+	color: #153d37;
+	border-radius: 24px;
+	padding: 26px;
+}
+.merch label {
+	display: block;
+	font-weight: 600;
+	margin: 12px 0;
+}
+.merch input,
+.merch select {
+	display: block;
+	font: inherit;
+	width: 100%;
+	color: #153d37;
+	padding: 12px;
+	background: white;
+	border: 1px solid #c7b798;
+	border-radius: 10px;
+	margin-top: 6px;
+}
+.merch button {
+	margin: 6px 6px 6px 0;
+}
+.merch button:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+.itemIcon {
+	font-size: 78px;
+	text-align: center;
+	margin: 15px 0;
+}
+.merch li {
+	line-height: 1.8;
+}
+.ledger {
+	border: 1px solid #ffffff2e;
+	border-radius: 18px;
+	padding: 4px 18px 12px;
+	margin: 16px 0;
+	line-height: 1.7;
+}
+@media (max-width: 730px) {
+	.merch {
+		grid-template-columns: 1fr;
+	}
+}

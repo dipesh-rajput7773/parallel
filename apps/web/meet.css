@@ -118,3 +118,18 @@
 .meet ul {
 	padding-left: 18px;
 }
+.meet .keepsake {
+	padding: 16px;
+	background: linear-gradient(130deg, #122f40, #0e6158);
+	border-radius: 16px;
+	color: #fff5df;
+	margin: 15px 0;
+}
+.meet .keepsake small {
+	color: #ffdb92;
+}
+.meet .keepsake button {
+	background: #ffe4a9;
+	color: #143946;
+	margin: 3px;
+}

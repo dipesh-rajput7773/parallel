@@ -1,5 +1,10 @@
 export type Point = { x: number; y: number };
-export type Photo = { image: HTMLCanvasElement; points: Point[] };
+export type Photo = {
+	image: HTMLCanvasElement;
+	points: Point[];
+	/** Hair colour as #rrggbb. Left out, the look keeps its own. */
+	hair?: string;
+};
 let saved: Photo | undefined;
 export function localPhoto() {
 	return saved;
@@ -38,6 +43,40 @@ export async function readSelfie(file: File) {
 	} finally {
 		bitmap.close();
 	}
+}
+
+/** Hair colour from just above the forehead, or nothing for bare heads and hats like skin. */
+export function hairTone({ image, points }: Photo) {
+	const [a, b, c] = points.map((p) => ({
+		x: p.x * image.width,
+		y: p.y * image.height,
+	}));
+	const ctx = image.getContext("2d", { willReadFrequently: true });
+	if (!a || !b || !c || !ctx) return;
+	const wide = Math.hypot(b.x - a.x, b.y - a.y),
+		mx = (a.x + b.x) / 2,
+		my = (a.y + b.y) / 2,
+		tall = Math.hypot(c.x - mx, c.y - my);
+	const up = [(mx - c.x) / tall, (my - c.y) / tall];
+	const middle = (from: number, to: number, reach: number) => {
+		const found: number[][] = [];
+		for (let u = from; u <= to; u += 0.05)
+			for (let v = -reach; v <= reach; v += 0.1) {
+				const x = Math.round(mx + up[0] * tall * u - up[1] * wide * v),
+					y = Math.round(my + up[1] * tall * u + up[0] * wide * v);
+				if (x < 0 || y < 0 || x >= image.width || y >= image.height) continue;
+				found.push([...ctx.getImageData(x, y, 1, 1).data.slice(0, 3)]);
+			}
+		if (found.length < 12) return;
+		return [0, 1, 2].map(
+			(k) => found.map((f) => f[k]).sort((p, q) => p - q)[found.length >> 1],
+		);
+	};
+	const hair = middle(1.15, 1.45, 0.45),
+		skin = middle(-0.5, -0.3, 0.5);
+	if (!hair || !skin) return;
+	if (Math.hypot(...hair.map((v, k) => v - skin[k])) < 45) return;
+	return `#${hair.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
 }
 
 // Fit an upright face using both pupils and the centre of the closed lips.

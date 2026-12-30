@@ -11,12 +11,13 @@ import { human } from "./models";
 import {
 	builder,
 	ease,
-	material,
-	turn,
 	type Kind,
+	material,
 	type nursery,
 	type Tools,
+	turn,
 } from "./realism";
+
 const plot = (i: number) => [(i - 5.5) * 1.17, 5.5];
 /** One café square: deck, tables, kiosk, planters and lights. */
 export function cafe(

@@ -2,12 +2,12 @@ import * as B from "babylonjs";
 import { products } from "../../packages/contracts/shop.ts";
 import { walls } from "../../packages/contracts/world.ts";
 import {
-	material,
-	panel,
-	vessel,
 	type Kind,
+	material,
 	type nursery,
+	panel,
 	type Tools,
+	vessel,
 } from "./realism";
 /** Rose Bazaar: a paved court with three shopfronts, one of them open. */
 export function market(

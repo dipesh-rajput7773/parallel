@@ -2,6 +2,7 @@ import * as B from "babylonjs";
 import "babylonjs-loaders";
 import type { Mods, Shape } from "../../packages/contracts/tuning.ts";
 import { builder, grounding, material } from "./realism";
+
 type Profile = number[][];
 /** Stations run tail to nose as [z, half width, bottom, top]. */
 type Plan = {
@@ -182,6 +183,7 @@ export function vehicle(scene: B.Scene, shape: Shape, color: string) {
 		rubber = material(scene, "smooth", "#101011"),
 		silver = material(scene, "metal", "#cdd3d8"),
 		lamp = material(scene, "smooth", "#f4f7fa"),
+		head = material(scene, "lamp", "#f4f7fa"),
 		glass = windscreen(scene);
 	const paintwork = (hex: string) => {
 		enamel.albedoColor = linear(hex);
@@ -309,7 +311,7 @@ export function vehicle(scene: B.Scene, shape: Shape, color: string) {
 					[Math.atan2(z1 - z0, y1 - y0), 0, 0],
 				);
 			trim.box([s * side * 0.86, y, rear - 0.03], [0.26, 0.09, 0.04], tail);
-			trim.box([s * side * 0.82, y, nose], [0.34, 0.1, 0.06], lamp);
+			trim.box([s * side * 0.82, y, nose], [0.34, 0.1, 0.06], head);
 			trim.box([s * side * 0.82, y, nose + 0.012], [0.4, 0.15, 0.04], black);
 			trim.box([s * (wide + 0.02), radius - 0.06, 0], [0.05, 0.1, 1.95], black);
 			trim.ball(
@@ -394,7 +396,7 @@ export function vehicle(scene: B.Scene, shape: Shape, color: string) {
 		trim.box([0, 0.92, -0.98], [1.1, 0.5, 0.12], black);
 		trim.box([0, 0.6, 0.14], [0.6, 0.14, 0.4], black);
 		trim.tube([0, 1, 0.62], [0.05, 0.62, 0.05], silver, [0, 0, Math.PI / 2]);
-		trim.ball([0, 0.86, 1.28], [0.2, 0.2, 0.12], lamp);
+		trim.ball([0, 0.86, 1.28], [0.2, 0.2, 0.12], head);
 		trim.box([0, 0.55, -1.3], [0.42, 0.12, 0.03], lamp);
 		wheel(0, 1.06, 0.25, 0.12);
 		radius = 0.25;
@@ -562,6 +564,69 @@ export function vehicle(scene: B.Scene, shape: Shape, color: string) {
 					B.Color3.FromHexString(mods.glow);
 		}
 	}
+	const sound = new Map<B.Mesh, Float32Array>();
+	/** Pushes bodywork in where it was struck. The point is in the car's own frame. */
+	function dent(px: number, pz: number, force: number) {
+		const deep = Math.min(0.3, 0.03 + force * 0.011),
+			wide = 0.75 + Math.min(0.6, force * 0.025);
+		for (const mesh of body.getChildMeshes(true)) {
+			if (!(mesh instanceof B.Mesh) || !/coachwork|roof/.test(mesh.name))
+				continue;
+			const at = mesh.getVerticesData("position");
+			if (!at) continue;
+			let whole = sound.get(mesh);
+			if (!whole) {
+				whole = new Float32Array(at);
+				sound.set(mesh, whole);
+			}
+			let touched = false;
+			for (let k = 0; k < at.length; k += 3) {
+				const near =
+					1 -
+					Math.hypot(
+						whole[k] - px,
+						(whole[k + 1] - 0.65) * 0.8,
+						whole[k + 2] - pz,
+					) /
+						wide;
+				if (near <= 0) continue;
+				touched = true;
+				// Crumple unevenly, but never further than sheet metal could go.
+				const rough =
+					0.65 +
+					0.5 * Math.sin(whole[k + 1] * 23 + whole[k] * 31 + whole[k + 2] * 19);
+				const push = deep * near * rough,
+					l = Math.hypot(px, pz) || 1;
+				at[k] -= (px / l) * push;
+				at[k + 1] -= 0.25 * push;
+				at[k + 2] -= (pz / l) * push;
+				const gone = Math.hypot(
+					at[k] - whole[k],
+					at[k + 1] - whole[k + 1],
+					at[k + 2] - whole[k + 2],
+				);
+				if (gone > 0.42)
+					for (let j = 0; j < 3; j++)
+						at[k + j] =
+							whole[k + j] + ((at[k + j] - whole[k + j]) * 0.42) / gone;
+			}
+			if (!touched) continue;
+			const normals: number[] = [];
+			B.VertexData.ComputeNormals(at, mesh.getIndices(), normals);
+			mesh.setVerticesData("position", at, true);
+			mesh.setVerticesData("normal", normals, true);
+		}
+	}
+	/** Straightens all the bodywork again. */
+	function mend() {
+		for (const [mesh, whole] of sound) {
+			const normals: number[] = [];
+			B.VertexData.ComputeNormals(whole, mesh.getIndices(), normals);
+			mesh.setVerticesData("position", whole.slice(), true);
+			mesh.setVerticesData("normal", normals, true);
+		}
+		sound.clear();
+	}
 	/** Exhaust flame length from 0 to 1. */
 	function burn(share: number, flicker = 1) {
 		if (!share && !flames.length) return;
@@ -602,6 +667,8 @@ export function vehicle(scene: B.Scene, shape: Shape, color: string) {
 		brake,
 		fit,
 		burn,
+		dent,
+		mend,
 		ready,
 		radius: () => radius,
 	};

@@ -33,6 +33,34 @@ All five fresh-browser runs missed the 10 second target. The lower Bazaar figure
 
 On the development server at 1280 × 760, views of the herds and forest ran at 23 to 33 FPS on default quality. The lowest values were taken with two browsers running at once.
 
+## Night streets, mall and damage
+
+30 December 2026, same computer and method, with other programs open.
+
+| Viewport and quality | Controls ready | Transfer | Street, median FPS | Bazaar, median FPS | Rendered width |
+|---|---|---|---|---|---|
+| 1280 × 760, default | 13.3 to 13.5 s in a fresh browser | 14.2 MB | 34 to 36 | 50 | 914 to 800 |
+| 1920 × 1080, default | 9.1 s | 14.2 MB | 29 | 35 | 1371 to 1066 |
+| 1920 × 1080, low | 9.6 s | 14.2 MB | 48 | 47 | 1129 |
+
+The previous version measured alongside took 10.4 and 13.5 s, with 36 to 39 FPS on the street. The 10 second target is still missed in a fresh browser on this computer, and 1080p default was 1 FPS short of 30. The mall hall ran at 33 FPS on the development server at 1280 × 760.
+
+One page used about 440 MB in the tab and 825 MB in the graphics process, against 410 and 790 MB before. Opening two at once can run out of memory on a computer with 3 GB free.
+
+Do not change the number of enabled lights, the exposure or the environment texture through their public setters during play. Each one makes the engine re-check every material on every mesh, which paused the game for one to four seconds here.
+
+## Lighter start on built-in graphics
+
+30 December 2026, same computer at 1920 × 950 with about 1.5 GB of memory free and Chrome busy. Production build, frames counted over 3 second windows, one run each.
+
+| Version | Controls ready | Street FPS | Rendered size |
+|---|---|---|---|
+| Before, development server | not measured | 10 to 20 | 1920 × 950 |
+| Now, first visit | 10.8 s | 44 to 56 | 953 × 471 |
+| Now, second visit | 6.9 s | 55 to 56 | 953 × 471 |
+
+The before figures come from the development server with resolution held at full, so the gain is not a like-for-like measure. Shadows and glow are off here by default because this graphics chip starts on the lightest step. With them on, the same computer ran at 13 to 29 FPS during its first visit.
+
 Local serving has no network delay. Measure readiness again on a representative connection.
 
 Build and serve apps/web/dist over HTTP with compression. Record device, RAM, OS, browser, GPU, quality, viewport, network and commit. Disable cache and record Network transferred bytes through first movement. Time navigation to movement with immediate guest entry. Record a 60 second Performance trace walking from spawn to shop and back at 1920 × 1080 on low and default quality. Report median FPS and dips. Repeat three times. Compare against 15 MB compressed, 10 seconds and 30 FPS. Headless automation is excluded.

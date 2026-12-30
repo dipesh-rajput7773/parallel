@@ -98,3 +98,8 @@
 		right: 12px;
 	}
 }
+.phone .balance {
+	font-size: 40px;
+	font-weight: 800;
+	margin: 6px 0;
+}

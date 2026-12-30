@@ -1,3 +1,4 @@
+import { inMall, mallWalls } from "./mall.ts";
 /** Open country around the city. Everything here is deterministic and shared with tests. */
 export const LIMIT = 820;
 export const GRID = 8;
@@ -168,6 +169,7 @@ const solid = [
 	...ramparts,
 	...monuments,
 	[garage[0], garage[1], 14, 18],
+	...mallWalls,
 ];
 export const walled = (x: number, z: number, pad: number) =>
 	solid.some(
@@ -181,6 +183,7 @@ function scatter(count: number, seed: number, gap: number) {
 			z = (spot(k, 2, seed) * 2 - 1) * (LIMIT + 60);
 		if (
 			reach(x, z) < 100 ||
+			inMall(x, z, 7) ||
 			offRoad(x, z) < 12 ||
 			offTrack(x, z) < 5 ||
 			wooded(x, z) < forest[2] ||

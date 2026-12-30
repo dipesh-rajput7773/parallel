@@ -1,7 +1,8 @@
-import { localPhoto } from "./photo";
-import { rig } from "./actors";
-import { grounding } from "./realism";
 import * as B from "babylonjs";
+import { rig } from "./actors";
+import { localPhoto } from "./photo";
+import { grounding } from "./realism";
+
 function paint(scene: B.Scene, c: string, shine = 0) {
 	const name = `${c}-${shine}`;
 	const cached = scene.getMaterialByName(name);

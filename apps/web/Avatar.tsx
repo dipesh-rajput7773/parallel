@@ -1,8 +1,8 @@
-import { Selfie } from "./Selfie";
-import { localPhoto, savePhoto } from "./photo";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { outfits } from "../../packages/contracts/avatars.ts";
-import { look, chooseLook } from "./look";
+import { chooseLook, look } from "./look";
+import { localPhoto, savePhoto } from "./photo";
+import { Selfie } from "./Selfie";
 import "./avatars.css";
 export function Avatar({ back }: { back: () => void }) {
 	const [photo, apply] = useState(localPhoto),
@@ -60,9 +60,10 @@ export function Avatar({ back }: { back: () => void }) {
 			</div>
 			<section>
 				<small>CHARACTER STUDIO</small>
-				<h2>Choose your look</h2>
+				<h2>Make your avatar</h2>
 				<p>Drag the model to turn. Your outfit is saved on this device.</p>
 				<Selfie photo={photo} apply={apply} busy={hold} />
+				<strong>Body, hairstyle and clothes</strong>
 				<div className="looks">
 					{outfits.map((name, i) => (
 						<button

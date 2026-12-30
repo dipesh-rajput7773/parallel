@@ -13,6 +13,8 @@ export type Resident = {
 	tip: string;
 	/** Fixed place as [x, z, heading]. Without one, the resident walks the pavements. */
 	post?: [number, number, number];
+	/** Strolls this far along x, centred on the post. */
+	beat?: number;
 };
 const person = (
 	name: string,
@@ -23,7 +25,18 @@ const person = (
 	about: string,
 	tip: string,
 	post?: Resident["post"],
-): Resident => ({ name, role, look, manner, friend, about, tip, post });
+	beat?: number,
+): Resident => ({
+	name,
+	role,
+	look,
+	manner,
+	friend,
+	about,
+	tip,
+	post,
+	beat,
+});
 export const residents: Resident[] = [
 	person(
 		"Meera",
@@ -249,9 +262,71 @@ export const residents: Resident[] = [
 		"Climbing the hill in a small car takes a run-up. Start from the west road.",
 		[-222, 178, 3.1],
 	),
+	person(
+		"Bahadur",
+		"mall guard",
+		8,
+		"dry",
+		"Pallavi",
+		"Nine hours a day I watch those doors. They have never once surprised me.",
+		"Leave the car outside. The posts at the entrance are there for a reason.",
+		[94.6, 66.4, -1.2],
+	),
+	person(
+		"Pallavi",
+		"shop assistant",
+		3,
+		"lively",
+		"Bahadur",
+		"Everything in the window was folded by me. Twice, because of the draught.",
+		"The food court is at the far end on the left. It puts you right after a bad fall.",
+		[97, 78.7, 3.14],
+	),
+	person(
+		"Salim",
+		"electronics salesman",
+		10,
+		"lively",
+		"Pallavi",
+		"That screen has more colours than the sunset outside. I have compared.",
+		"Watch the sky from the roof of your loft and press T if you are impatient.",
+		[115, 78.7, 3.14],
+	),
+	person(
+		"Ishita",
+		"grocer",
+		1,
+		"warm",
+		"Salim",
+		"Mangoes from the village, twice a week, if the road is kind.",
+		"The dairy on the east road sells the freshest milk. Ask for Kamla.",
+		[133, 45.3, 0],
+	),
+	person(
+		"Aarav",
+		"student",
+		4,
+		"lively",
+		"Simran",
+		"I came for one notebook. That was three hours ago.",
+		"The pottery shop has the same catalogue as Rose Bazaar.",
+		[110, 65.7, 0],
+		22,
+	),
+	person(
+		"Simran",
+		"runner",
+		9,
+		"warm",
+		"Aarav",
+		"I do laps in here when it is too hot outside. Nobody has complained yet.",
+		"Hold Shift to run. It works on foot everywhere, even in here.",
+		[122, 58.2, 0],
+		22,
+	),
 ];
 export type Happening = {
-	kind: "hit" | "scare" | "chai" | "sorry";
+	kind: "hit" | "scare" | "stole" | "chai" | "sorry";
 	at: number;
 };
 export type Memory = {
@@ -302,7 +377,7 @@ export function witness(
 	car = "",
 ): Book {
 	const m = recall(book, who);
-	const weight = { hit: -3, scare: -1, chai: 1, sorry: 0 }[kind];
+	const weight = { hit: -3, stole: -3, scare: -1, chai: 1, sorry: 0 }[kind];
 	// An apology only mends what is broken.
 	const trust = kind === "sorry" ? Math.max(m.trust, 0) : m.trust + weight;
 	return update(book, who, {
@@ -335,7 +410,7 @@ export function ago(ms: number) {
 export function grudge(m: Memory) {
 	for (const { kind } of [...m.past].reverse()) {
 		if (kind === "sorry") return "";
-		if (kind === "hit" || kind === "scare") return kind;
+		if (kind === "hit" || kind === "scare" || kind === "stole") return kind;
 	}
 	return "";
 }
@@ -354,6 +429,10 @@ export function greet(book: Book, who: Resident, now: number, car = "") {
 	if (wrong === "hit")
 		lines.push(
 			`You${call}! You knocked me down with your car. My back still hurts.`,
+		);
+	else if (wrong === "stole")
+		lines.push(
+			`You${call}! You pulled me out of my own car and drove off with it.`,
 		);
 	else if (wrong === "scare")
 		lines.push(
@@ -391,7 +470,9 @@ export function greet(book: Book, who: Resident, now: number, car = "") {
 		if (m.note)
 			lines.push(`I have not forgotten what you told me: “${m.note}”`);
 		const other = recall(book, who.friend);
-		if (grudge(other) === "hit")
+		if (grudge(other) === "stole")
+			lines.push(`${who.friend} wants that car back, you know.`);
+		else if (grudge(other) === "hit")
 			lines.push(`${who.friend} says you drive like a storm.`);
 		else if (other.past.some((p) => p.kind === "chai"))
 			lines.push(`${who.friend} says you bought the chai.`);
@@ -421,7 +502,7 @@ export function reply(book: Book, who: Resident, topic: Topic, now: number) {
 			book: wrong ? witness(book, who.name, "sorry", now) : book,
 		};
 	}
-	if (grudge(m) === "hit")
+	if (grudge(m) === "hit" || grudge(m) === "stole")
 		return { text: "I would like an apology first.", book };
 	if (topic === "about") return { text: who.about, book };
 	if (topic === "tip") return { text: who.tip, book };
@@ -448,6 +529,7 @@ export function reply(book: Book, who: Resident, topic: Topic, now: number) {
 	const count = (kind: Happening["kind"]) =>
 		m.past.filter((p) => p.kind === kind).length;
 	if (count("hit")) facts.push("You ran into me, and you said sorry.");
+	if (count("stole")) facts.push("You took my car. I got over it, slowly.");
 	if (count("chai")) facts.push("You brought me chai.");
 	if (m.note) facts.push(`You asked me to remember: “${m.note}”`);
 	return { text: facts.join(" "), book };
@@ -477,7 +559,7 @@ export function validBook(value: unknown): Book {
 				.filter(
 					(p) =>
 						p &&
-						["hit", "scare", "chai", "sorry"].includes(p.kind) &&
+						["hit", "scare", "stole", "chai", "sorry"].includes(p.kind) &&
 						Number.isFinite(p.at),
 				)
 				.map(({ kind, at }) => ({ kind, at }))

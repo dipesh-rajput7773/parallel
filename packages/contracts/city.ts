@@ -60,7 +60,13 @@ export const lamps = [-60, -20, 20, 60].flatMap((x) =>
 		[-1, 1].map((n) => [x + n * 12.65, z - Math.sign(z) * 12.65]),
 	),
 );
-const posts = [...trees, ...lamps];
+/** Traffic signal posts at every corner. */
+export const signals = [-40, 0, 40].flatMap((x) =>
+	[-40, 0, 40].flatMap((z) =>
+		[-6.7, 6.7].flatMap((a) => [-6.7, 6.7].map((b) => [x + a, z + b])),
+	),
+);
+const posts = [...trees, ...lamps, ...signals];
 export function pavement(x: number, z: number) {
 	return (
 		reach(x, z) < 74 &&

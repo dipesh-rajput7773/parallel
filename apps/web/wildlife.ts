@@ -7,6 +7,7 @@ import {
 	offRoad,
 } from "../../packages/contracts/land.ts";
 import { ease, turn } from "./realism";
+
 /** Species: height in metres, how close a walker may come, walking and running speed. */
 const species = {
 	deer: [1.35, 13, 1.1, 9],

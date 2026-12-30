@@ -11,14 +11,20 @@ try {
 		args: ["--enable-unsafe-swiftshader"],
 	});
 	const page = async () => {
-		const p = await browser.newPage({ viewport: { width: 1200, height: 850 } });
+		const p = await browser.newPage({ viewport: { width: 1040, height: 700 } });
+		p.setDefaultTimeout(90000);
+		await p.addInitScript(() =>
+			localStorage.setItem("world-v2", JSON.stringify({ low: true })),
+		);
 		p.on("pageerror", console.error);
 		return p;
 	};
 	const a = await page(),
 		b = await page();
-	const click = (p, name) =>
-		p.getByRole("button", { name, exact: true }).click();
+	const click = async (p, name) => {
+		await p.getByRole("button", { name, exact: true }).click();
+		console.log(name);
+	};
 	await a.goto(server.resolvedUrls.local[0]);
 	await click(a, "Meet friends");
 	await click(a, "Invite friends");
@@ -27,8 +33,21 @@ try {
 	await click(b, "Sit for chai");
 	await click(a, "Sit for chai");
 	await b.getByText(/✓ Chai together/).waitFor();
+	await a
+		.getByRole("option", { name: /Clay mug duo/ })
+		.waitFor({ state: "attached" });
 	await click(a, "Give Chai");
 	await b.getByText(/Chai from Amber/).waitFor();
+	await click(a, "Join free date");
+	await a.getByText(/Waiting for your partner/).waitFor();
+	await click(b, "Join free date");
+	for (const p of [a, b]) {
+		await p.getByText(/Chai date complete/).waitFor();
+		const download = p.waitForEvent("download");
+		await click(p, "Save keepsake");
+		if (!(await download).suggestedFilename().endsWith(".png"))
+			throw Error("No card");
+	}
 	await click(a, "Plant a flower");
 	await b.getByText(/Planted/).waitFor({ state: "hidden" });
 	await click(a, "Save postcard");

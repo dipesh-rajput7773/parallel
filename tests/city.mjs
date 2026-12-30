@@ -61,6 +61,8 @@ try {
 	await click("Sit for chai");
 	await click("Stand up");
 	console.log("Driving, checkpoint, car exit and mission switch passed");
+	// Two games at once can run out of memory on a small computer.
+	await p.close();
 	// The road runs from the last street straight into open country.
 	const trip = await browser.newPage({
 		viewport: { width: 1024, height: 640 },

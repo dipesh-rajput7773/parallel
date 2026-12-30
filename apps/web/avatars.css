@@ -174,3 +174,25 @@
 		position: relative;
 	}
 }
+.shades {
+	display: flex;
+	gap: 8px;
+	border: 0;
+	padding: 0;
+	margin: 12px 0;
+}
+.selfie .shades button {
+	width: 32px;
+	height: 32px;
+	padding: 0;
+	border-radius: 50%;
+	border: 2px solid #fff;
+	outline: 1px solid #b5a88a;
+}
+.selfie .shades button[aria-pressed="true"] {
+	outline: 3px solid #14564e;
+}
+.selfie summary {
+	cursor: pointer;
+	font-size: 14px;
+}
